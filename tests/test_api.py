@@ -328,3 +328,38 @@ def test_optimization_recommendations_endpoint_ranks_saved_runs(tmp_path):
     assert payload["eligible_runs"] == 1
     assert payload["best_quality"]["run_id"] == "b" * 32
     assert payload["fastest"]["run_id"] == "b" * 32
+
+
+
+def test_repeated_experiment_endpoint_saves_grouped_runs(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    response = client.post(
+        "/experiments/repeat",
+        json={
+            "strategy": "bm25",
+            "top_k": 3,
+            "repetitions": 2,
+            "warmup_runs": 0,
+            "seed": 7,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["repetitions"] == 2
+    assert len(payload["run_ids"]) == 2
+    assert "recall@1" in payload["summary"]
+    assert "median" in payload["query_latency_ms"]
+    assert len(list((tmp_path / "runs").glob("*.json"))) == 2
+
+
+def test_repeated_experiment_endpoint_validates_limits(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    response = client.post(
+        "/experiments/repeat",
+        json={"strategy": "bm25", "repetitions": 11},
+    )
+
+    assert response.status_code == 422
