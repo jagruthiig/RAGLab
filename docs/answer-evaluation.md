@@ -63,3 +63,24 @@ Use the same question set and reference answers for every configuration. Keep mo
 ## Limits and next steps
 
 The current benchmark uses a small set of hand-written examples. Token F1 is a lexical baseline, and claim support is human-labelled. There is no automatic semantic faithfulness judge yet. A credible judge needs a labelled validation set, agreement analysis against human reviewers, and explicit treatment of uncertain or conflicting evidence.
+
+
+## Compare answer configurations
+
+If each configuration is run on the same ordered question set, compare their mean answer and citation metrics:
+
+```python
+from raglab.answer_evaluation import compare_answer_runs, load_answer_cases
+
+cases = load_answer_cases("data/benchmark/answer_cases.json")
+results = compare_answer_runs(
+    {
+        "hybrid": hybrid_responses,
+        "hybrid_reranked": reranked_responses,
+    },
+    cases,
+)
+print(results)
+```
+
+Each response must correspond to the matching question at the same position. The function rejects mismatched question order rather than comparing unrelated outputs. Use the same dataset, prompt, model settings and evaluation procedure when comparing runs.
