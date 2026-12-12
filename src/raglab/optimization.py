@@ -119,10 +119,11 @@ def run_chunking_ablation(
             "embedding_model": embedding_model if strategy in {"dense", "hybrid"} else None,
             "reranker_model": reranker_model if rerank else None,
         }
-        name = (
-            f"{strategy}_size{size}_overlap{overlap}"
-            f"_rrf{rrf_k}" + (f"_candidate{candidate_k}" if rerank else "")
-        )
+        name = f"{strategy}_size{size}_overlap{overlap}"
+        if strategy == "hybrid":
+            name += f"_rrf{rrf_k}"
+        if rerank:
+            name += f"_candidate{candidate_k}"
         result = run_experiment(
             name, retriever, cases, ks=tuple(sorted({1, 3, top_k})), config=config
         )
