@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -220,3 +220,39 @@ def evaluate_claim_support(
         invalid_evidence_claims=tuple(invalid_evidence),
         faithfulness=supported_count / len(assessments),
     )
+
+
+def compare_answer_runs(
+    runs: Mapping[str, Sequence[RAGResponse]],
+    cases: Sequence[AnswerReferenceCase],
+) -> dict[str, dict[str, float]]:
+    """Compare named answer runs against the same ordered reference cases."""
+    if not runs:
+        raise ValueError("runs cannot be empty")
+    if not cases:
+        raise ValueError("cases cannot be empty")
+
+    comparisons: dict[str, dict[str, float]] = {}
+    for name, responses in runs.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("run names must be non-empty strings")
+        if len(responses) != len(cases):
+            raise ValueError(f"Run '{name}' must contain one response per case")
+
+        relevance_scores: list[AnswerRelevance] = []
+        citation_scores: list[AnswerEvaluation] = []
+        for response, case in zip(responses, cases, strict=True):
+            if response.question.strip() != case.question.strip():
+                raise ValueError(f"Run '{name}' responses must follow benchmark question order")
+            relevance_scores.append(answer_relevance(response.answer, case.reference_answer))
+            citation_scores.append(evaluate_answer(response))
+
+        count = len(cases)
+        comparisons[name] = {
+            "answer_precision": sum(score.precision for score in relevance_scores) / count,
+            "answer_recall": sum(score.recall for score in relevance_scores) / count,
+            "answer_f1": sum(score.f1 for score in relevance_scores) / count,
+            "citation_precision": sum(score.citation_precision for score in citation_scores) / count,
+            "citation_coverage": sum(score.citation_coverage for score in citation_scores) / count,
+        }
+    return comparisons
