@@ -1,4 +1,4 @@
-"""Split a document into overlapping character-based chunks."""
+"""Split a document into character-based chunks."""
 
 from __future__ import annotations
 
@@ -41,14 +41,13 @@ def chunk_document(
 ) -> list[Chunk]:
     """Split text into fixed-size windows, with optional overlap.
 
-    If overlap is omitted, use up to 50 characters while keeping it smaller
-    than the requested chunk size. An explicitly supplied invalid overlap
-    still raises ValueError.
+    Chunks do not overlap by default. Pass a positive ``chunk_overlap`` when
+    neighbouring chunks should share trailing/leading context.
     """
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0")
     if chunk_overlap is None:
-        chunk_overlap = min(50, chunk_size - 1)
+        chunk_overlap = 0
     if chunk_overlap < 0:
         raise ValueError("chunk_overlap cannot be negative")
     if chunk_overlap >= chunk_size:
