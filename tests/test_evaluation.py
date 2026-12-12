@@ -132,3 +132,8 @@ def test_empty_retrieval_has_zero_metrics() -> None:
 
 def test_mrr_is_reciprocal_of_first_relevant_rank() -> None:
     assert math.isclose(reciprocal_rank(["x", "y", "z"], {"z"}), 1 / 3)
+
+
+def test_ndcg_rejects_boolean_relevance_grade() -> None:
+    with pytest.raises(ValueError, match="non-negative integers"):
+        ndcg_at_k(["a"], {"a": True}, 1)
