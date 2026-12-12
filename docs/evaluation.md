@@ -65,3 +65,24 @@ Source-level metrics are more appropriate for the current source-labelled
 benchmark when comparing chunking configurations. They do not prove that the
 retrieved passage within a source contains the answer; passage-level labels
 are still needed for that.
+
+
+## Passage-level evaluation
+
+Source labels are still too broad for a question such as "did retrieval find
+the sentence that answers this?" RAGLab's benchmark now also supports
+`PassageEvaluationCase` and `PassageJudgment`. Each judgment records a
+passage ID, source path, character offsets, and relevance grade.
+
+The benchmark JSON keeps the exact passage text readable. The loader resolves
+that text to offsets in the normalized source document and rejects missing or
+ambiguous text. During evaluation, a retrieved chunk is credited with a
+passage when its source matches and its character range overlaps that passage.
+Each passage is counted only once, at the first retrieved chunk that overlaps
+it.
+
+The resulting metrics are `passage_recall@K`, `passage_mrr`, and
+`passage_ndcg@K`. Ablation runs save these alongside chunk- and source-level
+metrics. The overlap rule means this is evidence-span retrieval, not a
+sentence-entailment test: it does not establish that the chunk fully contains
+the passage or that a generated answer is supported by it.
