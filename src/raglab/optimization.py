@@ -18,7 +18,12 @@ from raglab.evaluation import (
     evaluate_retriever_by_passage,
     evaluate_retriever_by_source,
 )
-from raglab.experiments import ExperimentResult, run_experiment, save_experiment
+from raglab.experiments import (
+    ExperimentResult,
+    diagnose_experiment,
+    run_experiment,
+    save_experiment,
+)
 from raglab.hybrid import HybridRetriever
 from raglab.reranking import CrossEncoderReranker, RerankedRetriever
 from raglab.retrieval import DenseRetriever
@@ -154,6 +159,7 @@ def run_chunking_ablation(
             result,
             metrics={**result.metrics, **source_metrics, **passage_metrics},
         )
+        result = diagnose_experiment(result, source_cases, passage_cases)
         save_experiment(result, output_dir)
         results.append(result)
 
