@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -42,7 +43,12 @@ def recommend_configurations(
             or isinstance(latency, bool) or not isinstance(latency, (int, float))
         ):
             continue
-        if not 0 <= quality <= 1 or latency < 0:
+        if (
+            not math.isfinite(float(quality))
+            or not math.isfinite(float(latency))
+            or not 0 <= quality <= 1
+            or latency < 0
+        ):
             continue
         if max_latency_ms is not None and latency > max_latency_ms:
             continue
