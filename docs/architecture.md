@@ -27,14 +27,20 @@ Sentence Transformers          Tokenizer
       v                           v
 DenseRetriever                BM25Retriever
       |                           |
-      v                           v
-Dense results                Keyword results
+      +-------------+-------------+
+                    |
+                    v
+              HybridRetriever
+          (reciprocal rank fusion)
+                    |
+                    v
+              Ranked results
 ~~~
 
-The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length.
+The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length. Hybrid retrieval combines the two ranked lists with reciprocal rank fusion (RRF), avoiding direct comparison of their differently scaled raw scores.
 
 ## What is not built yet
 
-The current index is in memory, so its contents disappear when the Python process ends. Search also checks every vector, which is fine for a small collection but won't scale to a large one.
+The current indexes are in memory, so their contents disappear when the Python process ends. Dense search also checks every vector, which is fine for a small collection but will not scale to a large one.
 
-Hybrid retrieval, reranking, persistent storage, and answer generation are not implemented yet. Dense and BM25 retrieval can now be run separately; the next step is to compare their results on the same questions.
+Reranking, persistent storage, and answer generation are not implemented yet. The next step is to evaluate dense, BM25, and hybrid retrieval against the same queries and relevance labels.
