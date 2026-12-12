@@ -201,6 +201,14 @@ def run_repeated_experiment(
     The seed is recorded for traceability; it does not make external model
     runtimes or hardware execution deterministic.
     """
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be a non-empty string")
+    if not cases:
+        raise ValueError("cases must contain at least one evaluation case")
+    if not ks or any(not isinstance(k, int) or isinstance(k, bool) or k <= 0 for k in ks):
+        raise ValueError("ks must contain positive integers")
+    if len(set(ks)) != len(ks):
+        raise ValueError("ks must contain unique values")
     if not isinstance(repetitions, int) or isinstance(repetitions, bool) or not 1 <= repetitions <= 10:
         raise ValueError("repetitions must be an integer between 1 and 10")
     if not isinstance(warmup_runs, int) or isinstance(warmup_runs, bool) or not 0 <= warmup_runs <= 3:
