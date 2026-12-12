@@ -77,7 +77,9 @@ def test_evaluate_retriever_returns_mean_metrics() -> None:
     assert metrics["recall@2"] == pytest.approx(0.75)
     assert metrics["recall@3"] == pytest.approx(1.0)
     assert metrics["mrr"] == pytest.approx((1.0 + 0.5) / 2)
-    assert metrics["ndcg@3"] == pytest.approx(1.0)
+    first_ndcg = (3 + 1 / 2) / (3 + 1 / 1.584962500721156)
+    second_ndcg = 1 / 1.584962500721156
+    assert metrics["ndcg@3"] == pytest.approx((first_ndcg + second_ndcg) / 2)
     assert retriever.requested_top_k == [3, 3]
 
 
