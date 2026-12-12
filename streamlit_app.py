@@ -260,6 +260,74 @@ try:
                 else:
                     st.info(recommendations["note"])
 
+
+            st.divider()
+            st.subheader("Repeat one configuration")
+            st.caption(
+                "Warm up the selected method, then repeat the same benchmark run. "
+                "The summary reports variation across repetitions."
+            )
+            repeat_strategy = st.selectbox(
+                "Repeated-run method", ["bm25", "dense", "hybrid"],
+                key="repeat_strategy",
+            )
+            repeat_k = st.number_input(
+                "Repeated-run evaluation cutoff", min_value=1, max_value=20,
+                value=5, key="repeat_k",
+            )
+            repeat_count = st.number_input(
+                "Measured repetitions", min_value=1, max_value=10,
+                value=3, key="repeat_count",
+            )
+            warmup_count = st.number_input(
+                "Warm-up passes", min_value=0, max_value=3,
+                value=1, key="warmup_count",
+            )
+            repeat_rerank = st.checkbox(
+                "Rerank repeated-run candidates", key="repeat_rerank",
+            )
+            repeat_candidate_k = st.number_input(
+                "Repeated-run candidate pool", min_value=1, max_value=200,
+                value=20, disabled=not repeat_rerank, key="repeat_candidate_k",
+            )
+            repeat_seed = st.number_input(
+                "Recorded seed (optional; not globally applied)",
+                min_value=0, value=42, key="repeat_seed",
+            )
+            if st.button("Run repeated experiment"):
+                response = client.post(
+                    "/experiments/repeat",
+                    json={
+                        "strategy": repeat_strategy,
+                        "top_k": int(repeat_k),
+                        "repetitions": int(repeat_count),
+                        "warmup_runs": int(warmup_count),
+                        "rerank": repeat_rerank,
+                        "candidate_k": int(repeat_candidate_k),
+                        "seed": int(repeat_seed),
+                    },
+                )
+                response.raise_for_status()
+                st.session_state["repeated_experiment_result"] = response.json()
+                st.success("Repeated experiment completed; each run was saved.")
+
+            repeated = st.session_state.get("repeated_experiment_result")
+            if repeated:
+                st.caption(
+                    f"Run group {repeated['run_group_id']} · "
+                    f"{repeated['repetitions']} measured repetitions · "
+                    f"{repeated['warmup_runs']} warm-up pass(es)"
+                )
+                summary_rows = [
+                    {"Metric": metric, **stats}
+                    for metric, stats in repeated["summary"].items()
+                ]
+                st.dataframe(summary_rows, use_container_width=True, hide_index=True)
+                st.write("Query latency distribution (ms)")
+                st.json(repeated["query_latency_ms"])
+                st.caption("Run IDs: " + ", ".join(repeated["run_ids"]))
+                st.info(repeated["interpretation_note"])
+
             st.divider()
             if st.button("Refresh experiment history"):
                 response = client.get("/experiments/history")
