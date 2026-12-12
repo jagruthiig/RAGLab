@@ -25,12 +25,10 @@ def main() -> None:
     ]
     cases = load_benchmark_cases(CASES_FILE, chunks)
 
-    dense = DenseRetriever(SentenceTransformerEmbedder())
+    embedder = SentenceTransformerEmbedder()
+    dense = DenseRetriever(embedder)
     keyword = BM25Retriever()
-    hybrid = HybridRetriever(
-        DenseRetriever(SentenceTransformerEmbedder()),
-        BM25Retriever(),
-    )
+    hybrid = HybridRetriever(DenseRetriever(embedder), BM25Retriever())
     retrievers = {
         "dense": dense,
         "bm25": keyword,
