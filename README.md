@@ -6,13 +6,15 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 
 ## What works right now
 
-- Load UTF-8 `.txt` and `.md` files.
+- Load UTF-8 .txt and .md files.
 - Normalize line endings and keep the original paragraph breaks.
 - Give each document a repeatable ID and store its source path.
 - Split documents into character-based chunks with optional overlap.
-- Keep each chunk linked to its original document, including its source and character positions.
+- Create local text embeddings using Sentence Transformers (optional dependency).
+- Search an in-memory vector index using cosine similarity.
+- Keep each result linked to its original document and source.
 
-PDF support, embeddings, search, and answer generation are not implemented yet.
+PDF support, persistent vector storage, and answer generation are not implemented yet.
 
 ## How the current code fits together
 
@@ -30,10 +32,18 @@ Text / Markdown files
         |
         v
       Chunks
-  (text + source + offsets)
+        |
+        v
+      Embed
+        |
+        v
+   VectorIndex
+        |
+        v
+ Similar chunks for a query
 ~~~
 
-The next part of the project is to turn these chunks into searchable representations and retrieve relevant ones for a question.
+The index currently lives in memory and checks every stored vector. It is a simple baseline, not a solution for a very large collection.
 
 ## Run it locally
 
@@ -55,30 +65,50 @@ pip install -e ".[dev]"
 pytest
 ~~~
 
-## Try the ingestion and chunking code
+To use the real local embedding model, install the optional dependency too:
 
-Put a `.txt` or `.md` file inside `data/raw/`, then run:
+~~~bash
+pip install -e ".[dev,embeddings]"
+~~~
+
+## Try it
+
+Put a .txt or .md file inside data/raw/, then run:
 
 ~~~python
 from raglab.documents import load_directory
 from raglab.chunking import chunk_document
+from raglab.embedding import SentenceTransformerEmbedder
+from raglab.vector_store import VectorIndex
 
 documents = load_directory("data/raw")
+chunks = [
+    chunk
+    for document in documents
+    for chunk in chunk_document(document)
+]
 
-for document in documents:
-    chunks = chunk_document(document, chunk_size=500, chunk_overlap=50)
-    for chunk in chunks:
-        print(chunk.metadata["source"], chunk.start_char, chunk.end_char)
-        print(chunk.text)
+embedder = SentenceTransformerEmbedder()
+vectors = embedder.embed([chunk.text for chunk in chunks])
+
+index = VectorIndex()
+index.add(chunks, vectors)
+
+question = "What does the document explain?"
+query_vector = embedder.embed([question])[0]
+
+for result in index.search(query_vector, top_k=3):
+    print(result.score, result.chunk.metadata["source"])
+    print(result.chunk.text)
 ~~~
 
 ## Project notes
 
-The implementation notes are in the [docs](docs/) folder. Tests live in [tests](tests/).
+The implementation notes are in the docs/ folder. Tests live in tests/.
 
 A few choices I'm keeping simple for now:
 
 - Chunk sizes are measured in characters, not tokens.
-- Chunking uses a sliding window; it doesn't preserve sentence boundaries yet.
+- The first index uses exact cosine similarity and stores vectors in memory.
 - The loaders support plain text and Markdown only.
 - I'm adding features in small steps and testing each part before building on it.
