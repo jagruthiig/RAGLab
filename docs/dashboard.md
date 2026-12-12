@@ -72,3 +72,10 @@ runs: changed configuration fields, aggregate metric deltas, and per-question
 changes in missed evidence and diagnostic categories. Treat this as debugging
 evidence rather than a causal conclusion; isolate one setting and repeat the
 experiment before attributing an improvement to it.
+
+
+The Retrieval Lab can also rank saved configurations by a selected quality
+metric and mean latency. It shows the best-quality run, the fastest run, and
+the Pareto-efficient trade-offs, with an optional latency ceiling. It does not
+create a weighted score or automatically change the active retriever; use the
+shortlist to plan a controlled follow-up experiment.
