@@ -265,6 +265,8 @@ def test_bm25_ablation_endpoint_saves_multiple_configurations(tmp_path):
     assert "passage_recall@1" in payload["results"][0]["metrics"]
     assert "passage_ndcg@3" in payload["results"][0]["metrics"]
     assert "passage_mrr" in payload["results"][0]["metrics"]
+    assert "passage_coverage@1" in payload["results"][0]["metrics"]
+    assert "passage_complete_recall@3" in payload["results"][0]["metrics"]
     assert "ground_truth_note" in payload
     detail = client.get(f"/experiments/{payload['results'][0]['run_id']}")
     assert detail.status_code == 200
