@@ -1,8 +1,16 @@
-"""Tests for structural answer and citation evaluation."""
+"""Tests for structural, reference-based and claim-level answer evaluation."""
 
 import pytest
 
-from raglab.answer_evaluation import evaluate_answer, validate_citations
+from raglab.answer_evaluation import (
+    AnswerReferenceCase,
+    ClaimAssessment,
+    answer_relevance,
+    evaluate_answer,
+    evaluate_claim_support,
+    load_answer_cases,
+    validate_citations,
+)
 from raglab.rag import RAGResponse, SourceCitation
 
 
@@ -26,7 +34,6 @@ def make_response(answer, citations):
 
 def test_valid_citations_are_recognised(citations):
     result = validate_citations("BM25 uses term frequency [S1].", citations)
-
     assert result.referenced_labels == ("S1",)
     assert result.valid_labels == ("S1",)
     assert result.invalid_labels == ()
@@ -35,7 +42,6 @@ def test_valid_citations_are_recognised(citations):
 
 def test_unknown_citation_labels_are_reported(citations):
     result = validate_citations("Claim [S9] and another [S1].", citations)
-
     assert result.valid_labels == ("S1",)
     assert result.invalid_labels == ("S9",)
     assert result.is_valid is False
@@ -43,7 +49,6 @@ def test_unknown_citation_labels_are_reported(citations):
 
 def test_duplicate_labels_are_counted_once(citations):
     result = validate_citations("[S1] supports this. [S1] supports that.", citations)
-
     assert result.referenced_labels == ("S1",)
 
 
@@ -53,9 +58,7 @@ def test_answer_evaluation_calculates_coverage_and_precision(citations):
         "This claim has a missing source [S8].",
         citations,
     )
-
     result = evaluate_answer(response)
-
     assert result.sentence_count == 3
     assert result.cited_sentence_count == 1
     assert result.citation_coverage == pytest.approx(1 / 3)
@@ -65,7 +68,6 @@ def test_answer_evaluation_calculates_coverage_and_precision(citations):
 
 def test_answer_without_citations_has_zero_metrics(citations):
     result = evaluate_answer(make_response("No citation here.", citations))
-
     assert result.citation_coverage == 0.0
     assert result.citation_precision == 0.0
     assert result.citation_validation.is_valid is True
@@ -74,3 +76,54 @@ def test_answer_without_citations_has_zero_metrics(citations):
 def test_validate_citations_requires_string_answer(citations):
     with pytest.raises(TypeError, match="answer"):
         validate_citations(None, citations)
+
+
+def test_reference_case_validates_fields():
+    assert AnswerReferenceCase("Question?", "Reference answer").question == "Question?"
+    with pytest.raises(ValueError, match="reference_answer"):
+        AnswerReferenceCase("Question?", "")
+
+
+def test_load_answer_cases(tmp_path):
+    dataset = tmp_path / "answers.json"
+    dataset.write_text(
+        '{"cases":[{"question":"What is BM25?","reference_answer":"A ranking method."}]}',
+        encoding="utf-8",
+    )
+    cases = load_answer_cases(dataset)
+    assert cases == [AnswerReferenceCase("What is BM25?", "A ranking method.")]
+
+
+def test_answer_relevance_token_f1():
+    result = answer_relevance(
+        "BM25 ranks documents using term frequency.",
+        "BM25 ranks documents using term frequency and IDF.",
+    )
+    assert result.precision == pytest.approx(1.0)
+    assert result.recall == pytest.approx(6 / 7)
+    assert result.f1 == pytest.approx(12 / 13)
+
+
+def test_answer_relevance_handles_empty_text():
+    assert answer_relevance("", "expected words").f1 == 0.0
+
+
+def test_claim_support_reports_unsupported_and_invalid_evidence(citations):
+    response = make_response("An answer.", citations)
+    result = evaluate_claim_support(
+        response,
+        [
+            ClaimAssessment("BM25 uses term frequency.", True, ("chunk-1",)),
+            ClaimAssessment("BM25 uses neural embeddings.", False, ("chunk-9",)),
+        ],
+    )
+    assert result.claim_count == 2
+    assert result.supported_claim_count == 1
+    assert result.faithfulness == 0.5
+    assert result.unsupported_claims == ("BM25 uses neural embeddings.",)
+    assert result.invalid_evidence_claims == ("BM25 uses neural embeddings.",)
+
+
+def test_claim_support_requires_assessments(citations):
+    with pytest.raises(ValueError, match="at least one"):
+        evaluate_claim_support(make_response("Answer", citations), [])
