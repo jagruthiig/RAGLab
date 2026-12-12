@@ -43,7 +43,7 @@ except (httpx.HTTPError, KeyError, ValueError) as exc:
     st.info("Start the backend, then refresh this page.")
     st.stop()
 
-upload_tab, ask_tab, library_tab = st.tabs(
+upload_tab, ask_tab, library_tab, retrieval_tab = st.tabs(
     ["Upload documents", "Ask a question", "Document library", "Retrieval & experiments"]
 )
 
@@ -199,3 +199,4 @@ with st.container():
         )
     else:
         st.caption("No experiment history loaded. Refresh to check saved runs.")
+\nclient.close()\n
