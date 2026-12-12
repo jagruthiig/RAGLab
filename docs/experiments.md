@@ -106,3 +106,22 @@ ranking. They identify observable failure patterns; they do not prove the
 underlying cause. For example, a wrong-passage result may come from chunk
 boundaries, lexical mismatch, embedding behavior, or ranking. Inspect the
 retrieved text and configuration before deciding what to change.
+
+
+## Cross-run retrieval error attribution
+
+The experiment comparison endpoint now adds an attribution summary for the
+same questions appearing in both runs. It lists configuration fields that
+changed, aggregate metric deltas, and per-question changes in retrieval
+metrics, missed relevant chunk counts, and diagnostic categories that cleared
+or appeared. The dashboard displays this next to the existing run comparison.
+
+Use it to form a debugging hypothesis. For example, if changing chunk size is
+the only configuration difference and several questions gain passage coverage,
+that is evidence worth investigating. It is not proof that chunk size caused
+the improvement: model warm-up, nondeterminism, small benchmark size, and
+interacting settings can affect results. Keep the benchmark fixed, change one
+variable at a time, and repeat runs before making a causal claim. Chunk IDs can
+change when chunking changes, so attribution compares missed-item counts and
+diagnostic patterns rather than treating IDs from different chunk layouts as
+directly comparable.
