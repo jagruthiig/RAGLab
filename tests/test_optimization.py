@@ -21,8 +21,18 @@ def test_chunking_ablation_runs_and_saves_each_configuration(tmp_path):
     cases_path.write_text(
         json.dumps({
             "cases": [
-                {"query": "How does BM25 rank documents?",
-                 "relevant_sources": {"a.md": 1}}
+                {
+                    "query": "How does BM25 rank documents?",
+                    "relevant_sources": {"a.md": 1},
+                    "relevant_passages": [
+                        {
+                            "id": "bm25-definition",
+                            "source": "a.md",
+                            "text": "BM25 ranks documents using term frequency and inverse document frequency.",
+                            "grade": 1,
+                        }
+                    ],
+                }
             ]
         }),
         encoding="utf-8",
@@ -47,6 +57,8 @@ def test_chunking_ablation_runs_and_saves_each_configuration(tmp_path):
     assert "passage_recall@1" in results[0].metrics
     assert "passage_ndcg@3" in results[0].metrics
     assert "passage_mrr" in results[0].metrics
+    assert "passage_coverage@1" in results[0].metrics
+    assert "passage_complete_recall@3" in results[0].metrics
     # Relevance IDs must be rebuilt because chunk IDs change with chunk settings.
     assert len(results[0].query_results[0].relevant_chunk_ids) > len(
         results[1].query_results[0].relevant_chunk_ids
