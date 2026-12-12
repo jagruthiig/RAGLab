@@ -251,8 +251,7 @@ def diagnose_experiment(
 
         unique_sources = len(set(retrieved_sources))
         if (
-            len(retrieved_sources) >= 3
-            and unique_sources < len(retrieved_sources) / 2
+            len(retrieved_sources) - unique_sources >= 2
         ):
             categories.append("duplicate_source_dominance")
             notes.append(
