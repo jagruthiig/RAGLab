@@ -379,6 +379,14 @@ def create_app(
                     "strategy": request.strategy, "top_k": request.top_k,
                     "rerank": request.rerank,
                     "candidate_k": request.candidate_k if request.rerank else None,
+                    "embedding_model": (
+                        "sentence-transformers/all-MiniLM-L6-v2"
+                        if request.strategy in {"dense", "hybrid"} else None
+                    ),
+                    "reranker_model": (
+                        "cross-encoder/ms-marco-MiniLM-L-6-v2"
+                        if request.rerank else None
+                    ),
                 },
                 seed=request.seed,
             )
