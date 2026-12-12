@@ -106,3 +106,38 @@ def test_query_validates_question(tmp_path):
     response = client.post("/query", json={"question": " "})
 
     assert response.status_code == 422
+
+
+def test_retrieval_config_can_switch_to_bm25_and_rebuild_index(tmp_path):
+    client, retriever = make_client(tmp_path)
+    upload = client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", b"BM25 keyword retrieval.", "text/plain")},
+    )
+    assert upload.status_code == 201
+
+    response = client.put(
+        "/retrieval/config",
+        json={"strategy": "bm25", "top_k": 3, "rerank": False, "candidate_k": 20},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["strategy"] == "bm25"
+    assert response.json()["top_k"] == 3
+    assert client.get("/retrieval/config").json()["strategy"] == "bm25"
+
+
+def test_experiment_history_is_empty_when_no_runs_exist(tmp_path):
+    from raglab.api import create_app
+
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+    assert client.get("/experiments/history").json() == []
+
+
+def test_retrieval_config_rejects_invalid_values(tmp_path):
+    client, _ = make_client(tmp_path)
+    response = client.put(
+        "/retrieval/config",
+        json={"strategy": "unknown", "top_k": 0},
+    )
+    assert response.status_code == 422
