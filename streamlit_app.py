@@ -135,6 +135,73 @@ try:
                 st.dataframe(rows, use_container_width=True, hide_index=True)
 
             st.divider()
+            st.subheader("Controlled ablation study")
+            st.caption(
+                "Change chunking and ranking parameters while keeping the benchmark fixed. "
+                "The matrix is limited to 40 configurations per request."
+            )
+            ablation_strategy = st.selectbox(
+                "Ablation retrieval method", ["bm25", "dense", "hybrid"],
+                key="ablation_strategy",
+            )
+            chunk_sizes = st.multiselect(
+                "Chunk sizes (characters)", [100, 250, 500, 750, 1000],
+                default=[250, 500, 1000],
+            )
+            chunk_overlaps = st.multiselect(
+                "Chunk overlaps (characters)", [0, 25, 50, 100],
+                default=[0, 50],
+            )
+            ablation_k = st.number_input(
+                "Ablation evaluation cutoff", min_value=1, max_value=20,
+                value=5, key="ablation_k",
+            )
+            rrf_constants = st.multiselect(
+                "RRF constants (used by hybrid)", [10, 20, 60, 100],
+                default=[20, 60, 100],
+            )
+            ablation_rerank = st.checkbox(
+                "Include cross-encoder reranking in each configuration",
+                key="ablation_rerank",
+            )
+            candidate_ks = st.multiselect(
+                "Reranker candidate pool sizes", [5, 10, 20, 40],
+                default=[10, 20], disabled=not ablation_rerank,
+            )
+            if st.button(
+                "Run ablation matrix",
+                disabled=not chunk_sizes or not chunk_overlaps
+                or (ablation_rerank and not candidate_ks)
+                or (ablation_strategy == "hybrid" and not rrf_constants),
+            ):
+                response = client.post(
+                    "/experiments/ablation",
+                    json={
+                        "strategy": ablation_strategy,
+                        "chunk_sizes": chunk_sizes,
+                        "chunk_overlaps": chunk_overlaps,
+                        "top_k": int(ablation_k),
+                        "rrf_constants": rrf_constants or [60],
+                        "rerank": ablation_rerank,
+                        "candidate_ks": candidate_ks or [20],
+                    },
+                )
+                response.raise_for_status()
+                st.session_state["ablation_result"] = response.json()
+                st.success(
+                    f"Completed {response.json()['configurations_run']} configurations."
+                )
+
+            ablation_result = st.session_state.get("ablation_result")
+            if ablation_result:
+                st.dataframe(
+                    [{"Configuration": item["name"], **item["metrics"]}
+                     for item in ablation_result["results"]],
+                    use_container_width=True, hide_index=True,
+                )
+                st.info(ablation_result["ground_truth_note"])
+
+            st.divider()
             if st.button("Refresh experiment history"):
                 response = client.get("/experiments/history")
                 response.raise_for_status()
