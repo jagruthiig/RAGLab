@@ -61,7 +61,7 @@ The optional cross-encoder reranker receives the query and candidate chunk text 
 
 ## Answer generation
 
-RAGPipeline passes the question to a retriever, labels the returned chunks, and builds a prompt that tells the language model to answer only from that evidence. The response includes the generated answer and a structured list of the exact source chunks supplied to the model. Inline labels such as [S1] are requested in generated text but are not yet automatically validated.
+RAGPipeline passes the question to a retriever, labels the returned chunks, and builds a prompt that tells the language model to answer only from that evidence. The response includes the generated answer and a structured list of the exact source chunks supplied to the model. Inline labels such as [S1] are checked against the labels assigned to retrieved chunks. The answer evaluator reports label precision and sentence-level citation coverage. These are structural checks only; they do not establish that a cited passage entails the nearby claim.
 
 The OpenAI chat adapter is optional. The core pipeline uses a TextGenerator interface, so it can be tested with a fake generator or connected to another provider without changing retrieval.
 
@@ -75,4 +75,4 @@ The experiment runner saves aggregate metrics, per-query latency, ranked chunks,
 
 The indexes are in memory, so their contents disappear when the Python process ends. Dense search checks every stored vector, which is useful as a transparent baseline but will not scale to a large collection.
 
-The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, automatic citation validation, and answer-quality evaluation are not implemented yet.
+The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, semantic faithfulness checks and answer-relevance evaluation are not implemented yet.
