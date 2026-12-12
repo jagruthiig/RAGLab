@@ -310,10 +310,11 @@ def create_app(
                     for item in results
                 ],
                 "ground_truth_note": (
-                    "Benchmark relevance is labelled by source file. When chunking splits a "
-                    "source into multiple chunks, all chunks from that source are treated as "
-                    "relevant. Interpret chunk-size comparisons as preliminary until chunk-level "
-                    "relevance labels are added."
+                    "Each ablation record now includes source-level metrics that collapse "
+                    "retrieved chunks to unique source files, so a source contributes only once. "
+                    "Chunk-level metrics still mark every chunk from a relevant source as "
+                    "relevant and can be biased by chunk size. Use source-level metrics for "
+                    "cross-chunking comparisons; add passage-level judgments for finer analysis."
                 ),
             }
         except ImportError as exc:
