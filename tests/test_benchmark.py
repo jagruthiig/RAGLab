@@ -11,7 +11,7 @@ from raglab.benchmark import (
     load_source_benchmark_cases,
 )
 from raglab.chunking import Chunk
-from raglab.evaluation import EvaluationCase
+from raglab.evaluation import EvaluationCase, SourceEvaluationCase
 from raglab.vector_store import SearchResult
 
 
@@ -129,6 +129,5 @@ def test_load_source_benchmark_cases_preserves_source_grades(tmp_path):
     cases = load_source_benchmark_cases(path)
 
     assert cases == [
-        __import__("raglab.evaluation", fromlist=["SourceEvaluationCase"])
-        .SourceEvaluationCase("find alpha", {"alpha.md": 3, "beta.md": 1})
+        SourceEvaluationCase("find alpha", {"alpha.md": 3, "beta.md": 1})
     ]
