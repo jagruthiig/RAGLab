@@ -31,6 +31,7 @@ htmlcov/
 !.env.example
 
 # Local data, indexes, and experiment outputs
+data/uploads/*
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*
