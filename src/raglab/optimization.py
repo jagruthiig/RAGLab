@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
+from raglab.benchmark import load_benchmark_cases
 from raglab.bm25 import BM25Retriever
 from raglab.chunking import Chunk, chunk_document
 from raglab.documents import Document
@@ -12,7 +13,6 @@ from raglab.experiments import ExperimentResult, run_experiment, save_experiment
 from raglab.hybrid import HybridRetriever
 from raglab.reranking import CrossEncoderReranker, RerankedRetriever
 from raglab.retrieval import DenseRetriever
-from raglab.benchmark import load_benchmark_cases
 
 
 def run_chunking_ablation(
