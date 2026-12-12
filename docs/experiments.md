@@ -74,12 +74,15 @@ answer-bearing passage was found; that requires passage-level judgments.
 
 ## Passage-level metrics
 
-Ablation records also include `passage_recall@K`, `passage_mrr`, and
-`passage_ndcg@K`. These measure whether ranked chunks overlap the explicitly
-annotated evidence spans. They complement source-level metrics: source metrics
-show whether retrieval found the right document, while passage metrics check
-whether it reached the answer-bearing region. Neither metric family proves
-that a generated answer is entailed by the retrieved text.
+Ablation records include `passage_recall@K`, `passage_mrr`, and
+`passage_ndcg@K` to measure whether ranked chunks overlap explicitly judged
+evidence spans. They now also include `passage_coverage@K`, the average
+fraction of each relevant passage covered by the union of top-K chunk spans,
+and `passage_complete_recall@K`, the fraction of relevant passages fully
+covered. Overlapping chunks are merged before coverage is counted, so repeated
+characters are not double-counted. These measures complement source-level
+metrics, but they are character-span checks rather than semantic entailment
+tests and do not prove that a generated answer is supported.
 
 
 ## Retrieval failure diagnosis
