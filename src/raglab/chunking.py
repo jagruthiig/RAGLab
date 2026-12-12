@@ -37,17 +37,24 @@ def chunk_document(
     document: Document,
     *,
     chunk_size: int = 500,
-    chunk_overlap: int = 50,
+    chunk_overlap: int | None = None,
 ) -> list[Chunk]:
-    """Split text into fixed-size windows, with optional overlap."""
+    """Split text into fixed-size windows, with optional overlap.
+
+    If overlap is omitted, use up to 50 characters while keeping it smaller
+    than the requested chunk size. An explicitly supplied invalid overlap
+    still raises ValueError.
+    """
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0")
+    if chunk_overlap is None:
+        chunk_overlap = min(50, chunk_size - 1)
     if chunk_overlap < 0:
         raise ValueError("chunk_overlap cannot be negative")
     if chunk_overlap >= chunk_size:
         raise ValueError("chunk_overlap must be smaller than chunk_size")
 
-    chunks: list[Chunk] = []
+    chunks: list[Chunk] =
     step = chunk_size - chunk_overlap
 
     for start in range(0, len(document.text), step):
