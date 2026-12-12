@@ -10,7 +10,7 @@ from raglab.chunking import Chunk
 
 @dataclass(frozen=True, slots=True)
 class SearchResult:
-    """A chunk and its cosine similarity to the search vector."""
+    """A retrieved chunk and its ranking score."""
 
     chunk: Chunk
     score: float
