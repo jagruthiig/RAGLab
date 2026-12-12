@@ -17,8 +17,9 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Rerank retrieved candidates with an optional Sentence Transformers cross-encoder.
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
+- Generate evidence-grounded answers with source labels using an optional language-model adapter.
 
-PDF support, persistent vector storage, answer generation, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
+PDF support, persistent vector storage, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
 
 ## How the current code fits together
 
@@ -167,3 +168,17 @@ The benchmark runner saves a JSON record for each method under `reports/experime
 ## Reranking
 
 The optional cross-encoder reranker takes the candidate list from a first-stage retriever, scores each query-and-chunk pair, and returns a new ranking. See [docs/reranking.md](docs/reranking.md) for the two-stage retrieval explanation and usage example. Reranking adds inference cost and cannot recover relevant chunks missing from the candidate pool.
+
+
+## Ask questions over your documents
+
+The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. Inline citation labels are requested from the model; they are not yet automatically validated.
+
+To use the OpenAI adapter, install its optional dependency and set `OPENAI_API_KEY` in your environment:
+
+~~~powershell
+pip install -e ".[generation]"
+$env:OPENAI_API_KEY = "your-api-key"
+~~~
+
+See [docs/generation.md](docs/generation.md) for an example. The core pipeline can be tested with a fake generator and does not require an API key.
