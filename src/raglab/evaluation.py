@@ -170,6 +170,7 @@ def evaluate_retriever_by_source(
     cases: Sequence[SourceEvaluationCase],
     *,
     ks: Sequence[int] = (1, 3, 5),
+    candidate_k: int | None = None,
 ) -> dict[str, float]:
     """Evaluate retrieval after collapsing ranked chunks to unique source files.
 
@@ -186,12 +187,20 @@ def evaluate_retriever_by_source(
 
     ordered_ks = tuple(sorted(ks))
     max_k = ordered_ks[-1]
+    retrieval_k = max_k if candidate_k is None else candidate_k
+    if (
+        not isinstance(retrieval_k, int) or isinstance(retrieval_k, bool)
+        or retrieval_k < max_k
+    ):
+        raise ValueError("candidate_k must be an integer at least as large as max K")
     totals = {f"source_recall@{k}": 0.0 for k in ordered_ks}
     totals.update({f"source_ndcg@{k}": 0.0 for k in ordered_ks})
     totals["source_mrr"] = 0.0
 
     for case in cases:
-        results = retriever.retrieve(case.query, top_k=max_k)
+        # Fetch a full candidate ranking when the caller knows corpus size;
+        # otherwise use max K as the bounded default.
+        results = retriever.retrieve(case.query, top_k=retrieval_k)
         ranked_sources = list(dict.fromkeys(
             result.chunk.metadata.get("source", "")
             for result in results
