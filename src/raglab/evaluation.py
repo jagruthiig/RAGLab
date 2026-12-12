@@ -18,6 +18,29 @@ class Retriever(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class SourceEvaluationCase:
+    """A query and relevance grades assigned to source documents."""
+
+    query: str
+    relevance: Mapping[str, int]
+
+    def __post_init__(self) -> None:
+        if not self.query.strip():
+            raise ValueError("query must be a non-empty string")
+        if not self.relevance:
+            raise ValueError("source relevance must contain at least one source")
+        if any(not source for source in self.relevance):
+            raise ValueError("source names cannot be empty")
+        if any(
+            not isinstance(grade, int) or isinstance(grade, bool) or grade < 0
+            for grade in self.relevance.values()
+        ):
+            raise ValueError("source relevance grades must be non-negative integers")
+        if not any(grade > 0 for grade in self.relevance.values()):
+            raise ValueError("source relevance must include at least one positive value")
+
+
+@dataclass(frozen=True, slots=True)
 class EvaluationCase:
     """A query and the relevance grades assigned to its expected chunks."""
 
@@ -137,5 +160,53 @@ def evaluate_retriever(
             totals[f"recall@{k}"] += recall_at_k(retrieved_ids, relevant_ids, k)
             totals[f"ndcg@{k}"] += ndcg_at_k(retrieved_ids, case.relevance, k)
         totals["mrr"] += reciprocal_rank(retrieved_ids, relevant_ids)
+
+    return {name: value / len(cases) for name, value in totals.items()}
+
+
+
+def evaluate_retriever_by_source(
+    retriever: Retriever,
+    cases: Sequence[SourceEvaluationCase],
+    *,
+    ks: Sequence[int] = (1, 3, 5),
+) -> dict[str, float]:
+    """Evaluate retrieval after collapsing ranked chunks to unique source files.
+
+    A source contributes at most once, at the rank of its first retrieved
+    chunk. This makes the denominator independent of how many chunks a source
+    produces under a particular chunking configuration.
+    """
+    if not cases:
+        raise ValueError("cases must contain at least one source evaluation case")
+    if not ks or any(
+        not isinstance(k, int) or isinstance(k, bool) or k <= 0 for k in ks
+    ) or len(set(ks)) != len(ks):
+        raise ValueError("ks must contain unique positive integers")
+
+    ordered_ks = tuple(sorted(ks))
+    max_k = ordered_ks[-1]
+    totals = {f"source_recall@{k}": 0.0 for k in ordered_ks}
+    totals.update({f"source_ndcg@{k}": 0.0 for k in ordered_ks})
+    totals["source_mrr"] = 0.0
+
+    for case in cases:
+        results = retriever.retrieve(case.query, top_k=max_k)
+        ranked_sources = list(dict.fromkeys(
+            result.chunk.metadata.get("source", "")
+            for result in results
+            if result.chunk.metadata.get("source", "")
+        ))
+        relevant_sources = {
+            source for source, grade in case.relevance.items() if grade > 0
+        }
+        for k in ordered_ks:
+            totals[f"source_recall@{k}"] += recall_at_k(
+                ranked_sources, relevant_sources, k
+            )
+            totals[f"source_ndcg@{k}"] += ndcg_at_k(
+                ranked_sources, case.relevance, k
+            )
+        totals["source_mrr"] += reciprocal_rank(ranked_sources, relevant_sources)
 
     return {name: value / len(cases) for name, value in totals.items()}
