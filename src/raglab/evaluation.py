@@ -296,9 +296,15 @@ def evaluate_retriever_by_passage(
     totals.update({f"passage_ndcg@{k}": 0.0 for k in ordered_ks})
     totals["passage_mrr"] = 0.0
 
+    totals.update({f"passage_coverage@{k}": 0.0 for k in ordered_ks})
+    totals.update({f"passage_complete_recall@{k}": 0.0 for k in ordered_ks})
+
     for case in cases:
         results = retriever.retrieve(case.query, top_k=retrieval_k)
         passage_grades = {passage.id: passage.grade for passage in case.passages}
+        relevant_passages = {
+            passage_id for passage_id, grade in passage_grades.items() if grade > 0
+        }
         ranked_passages: list[str] = []
         for result in results:
             source = result.chunk.metadata.get("source", "")
@@ -306,22 +312,64 @@ def evaluate_retriever_by_passage(
             chunk_end = result.chunk.end_char
             for passage in case.passages:
                 if (
-                    passage.source == source
+                    passage.grade > 0
+                    and passage.source == source
                     and chunk_start < passage.end_char
                     and chunk_end > passage.start_char
                     and passage.id not in ranked_passages
                 ):
                     ranked_passages.append(passage.id)
 
-        relevant_passages = {
-            passage_id for passage_id, grade in passage_grades.items() if grade > 0
-        }
         for k in ordered_ks:
+            top_chunks = results[:k]
+            coverage_values: list[float] = []
+            complete_count = 0
+            for passage in case.passages:
+                if passage.grade <= 0:
+                    continue
+                intervals: list[tuple[int, int]] = []
+                for result in top_chunks:
+                    chunk = result.chunk
+                    if chunk.metadata.get("source", "") != passage.source:
+                        continue
+                    start = max(chunk.start_char, passage.start_char)
+                    end = min(chunk.end_char, passage.end_char)
+                    if start < end:
+                        intervals.append((start, end))
+
+                # Merge intervals so overlapping chunks never count the same
+                # evidence characters twice.
+                covered = 0
+                current_start: int | None = None
+                current_end: int | None = None
+                for start, end in sorted(intervals):
+                    if current_start is None:
+                        current_start, current_end = start, end
+                    elif start <= current_end:
+                        current_end = max(current_end, end)
+                    else:
+                        covered += current_end - current_start
+                        current_start, current_end = start, end
+                if current_start is not None and current_end is not None:
+                    covered += current_end - current_start
+
+                passage_length = passage.end_char - passage.start_char
+                coverage = covered / passage_length
+                coverage_values.append(coverage)
+                if coverage == 1.0:
+                    complete_count += 1
+
             totals[f"passage_recall@{k}"] += recall_at_k(
                 ranked_passages, relevant_passages, k
             )
             totals[f"passage_ndcg@{k}"] += ndcg_at_k(
                 ranked_passages, passage_grades, k
+            )
+            totals[f"passage_coverage@{k}"] += (
+                math.fsum(coverage_values) / len(coverage_values)
+            )
+            totals[f"passage_complete_recall@{k}"] += (
+                complete_count / len(relevant_passages)
             )
         totals["passage_mrr"] += reciprocal_rank(
             ranked_passages, relevant_passages
