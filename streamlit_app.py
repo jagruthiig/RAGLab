@@ -44,7 +44,7 @@ except (httpx.HTTPError, KeyError, ValueError) as exc:
     st.stop()
 
 upload_tab, ask_tab, library_tab = st.tabs(
-    ["Upload documents", "Ask a question", "Document library"]
+    ["Upload documents", "Ask a question", "Document library", "Retrieval & experiments"]
 )
 
 with upload_tab:
@@ -118,3 +118,84 @@ with library_tab:
         st.error(api_error_message(exc))
 
 client.close()
+
+
+with st.tabs([""])[0]:
+    pass
+
+with st.container():
+    st.divider()
+    st.subheader("Retrieval configuration")
+    left, right = st.columns(2)
+    with left:
+        strategy = st.selectbox("Retrieval method", ["bm25", "dense", "hybrid"])
+        top_k = st.number_input("Top-K results", min_value=1, max_value=100, value=5)
+    with right:
+        rerank = st.checkbox("Rerank hybrid candidates (cross-encoder)")
+        candidate_k = st.number_input(
+            "Reranking candidate pool", min_value=1, max_value=200, value=20,
+            disabled=not rerank,
+        )
+    if st.button("Apply retrieval configuration"):
+        try:
+            response = client.put(
+                "/retrieval/config",
+                json={"strategy": strategy, "top_k": int(top_k),
+                      "rerank": rerank, "candidate_k": int(candidate_k)},
+            )
+            response.raise_for_status()
+            st.success("Retrieval configuration updated. Existing uploaded chunks were re-indexed.")
+            st.json(response.json())
+        except httpx.HTTPError as exc:
+            st.error(api_error_message(exc))
+
+    st.divider()
+    st.subheader("Run retrieval benchmark")
+    experiment_strategies = st.multiselect(
+        "Methods to compare", ["bm25", "dense", "hybrid"], default=["bm25", "dense", "hybrid"]
+    )
+    experiment_top_k = st.number_input(
+        "Benchmark cutoff", min_value=1, max_value=20, value=5, key="benchmark_top_k"
+    )
+    rerank_hybrid = st.checkbox("Also evaluate hybrid with cross-encoder reranking")
+    if st.button("Run benchmark", disabled=not experiment_strategies):
+        try:
+            response = client.post(
+                "/experiments/run",
+                json={"strategies": experiment_strategies,
+                      "top_k": int(experiment_top_k), "rerank_hybrid": rerank_hybrid},
+                timeout=600.0,
+            )
+            response.raise_for_status()
+            st.session_state["latest_experiment"] = response.json()
+            st.success("Benchmark completed and experiment records saved.")
+        except httpx.HTTPError as exc:
+            st.error(api_error_message(exc))
+
+    latest = st.session_state.get("latest_experiment")
+    if latest:
+        st.markdown("#### Latest comparison")
+        rows = [
+            {"Method": name, **details["metrics"]}
+            for name, details in latest["results"].items()
+        ]
+        st.dataframe(rows, use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.subheader("Experiment history")
+    if st.button("Refresh experiment history"):
+        try:
+            response = client.get("/experiments/history")
+            response.raise_for_status()
+            st.session_state["experiment_history"] = response.json()
+        except httpx.HTTPError as exc:
+            st.error(api_error_message(exc))
+    history = st.session_state.get("experiment_history", [])
+    if history:
+        st.dataframe(
+            [{"Run": item["run_id"], "Name": item["name"], "Created": item["created_at"],
+              **item["metrics"]} for item in history],
+            use_container_width=True, hide_index=True,
+        )
+    else:
+        st.caption("No experiment history loaded. Refresh to check saved runs.")
