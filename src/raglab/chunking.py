@@ -1,4 +1,4 @@
-"""Deterministic character-based chunking for normalized documents."""
+"""Split a document into overlapping character-based chunks."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from raglab.documents import Document
 
 @dataclass(frozen=True, slots=True)
 class Chunk:
-    """A retrievable passage linked to its source document and character offsets."""
+    """A piece of a document with its source and original character positions."""
 
     id: str
     document_id: str
@@ -39,11 +39,7 @@ def chunk_document(
     chunk_size: int = 500,
     chunk_overlap: int = 50,
 ) -> list[Chunk]:
-    """Split a document into deterministic, overlapping character windows.
-
-    The final chunk may be shorter than chunk_size. Character offsets refer to
-    positions in the normalized document text and use Python string indexing.
-    """
+    """Split text into fixed-size windows, with optional overlap."""
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0")
     if chunk_overlap < 0:
@@ -57,9 +53,7 @@ def chunk_document(
     for start in range(0, len(document.text), step):
         end = min(start + chunk_size, len(document.text))
         chunk_text = document.text[start:end]
-        digest_input = (
-            f"{document.id}\0{start}\0{end}\0{chunk_text}"
-        ).encode("utf-8")
+        digest_input = f"{document.id}\0{start}\0{end}\0{chunk_text}".encode("utf-8")
         chunk_id = hashlib.sha256(digest_input).hexdigest()[:16]
 
         chunks.append(
@@ -72,5 +66,8 @@ def chunk_document(
                 end_char=end,
             )
         )
+
+        if end == len(document.text):
+            break
 
     return chunks
