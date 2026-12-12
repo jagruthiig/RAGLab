@@ -338,6 +338,28 @@ try:
                              for row in comparison["query_comparison"]],
                             use_container_width=True, hide_index=True,
                         )
+
+                        st.write("Observed configuration attribution")
+                        attribution = comparison.get("attribution", {})
+                        config_changes = attribution.get("configuration_changes", [])
+                        if config_changes:
+                            st.dataframe(config_changes, use_container_width=True, hide_index=True)
+                        else:
+                            st.caption("The recorded configurations are identical.")
+                        st.write("Per-question outcome changes")
+                        outcome_rows = attribution.get("query_outcomes", [])
+                        if outcome_rows:
+                            st.dataframe(
+                                [{"Question": row["query"],
+                                  "Metric deltas": row["metric_deltas"],
+                                  "Diagnostics cleared": row["diagnostics_cleared"],
+                                  "Diagnostics added": row["diagnostics_added"],
+                                  "Missed relevant chunks (before → after)":
+                                      f"{row['first_missed_count']} → {row['second_missed_count']}"}
+                                 for row in outcome_rows],
+                                use_container_width=True, hide_index=True,
+                            )
+                        st.info(attribution.get("interpretation_note", ""))
                 else:
                     st.caption("Save at least two experiment runs to compare them.")
             else:
