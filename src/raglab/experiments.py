@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import math
+import platform
+import sys
 import uuid
+from importlib.metadata import PackageNotFoundError, version
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
@@ -47,6 +50,7 @@ class ExperimentResult:
     config: Mapping[str, object]
     metrics: Mapping[str, float]
     query_results: tuple[QueryResult, ...]
+    metadata: Mapping[str, object] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, object]:
         """Return a JSON-compatible representation."""
@@ -143,6 +147,123 @@ def run_experiment(
         metrics=averaged,
         query_results=tuple(query_results),
     )
+
+
+
+def _experiment_environment() -> dict[str, object]:
+    """Capture a small, non-sensitive description of the runtime."""
+    packages: dict[str, str] = {}
+    for package in ("raglab", "sentence-transformers", "torch", "fastapi"):
+        try:
+            packages[package] = version(package)
+        except PackageNotFoundError:
+            continue
+    return {
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+        "platform": platform.platform(),
+        "packages": packages,
+    }
+
+
+def _distribution(values: Sequence[float]) -> dict[str, float]:
+    """Summarize values using population standard deviation and nearest-rank p95."""
+    if not values:
+        raise ValueError("values cannot be empty")
+    ordered = sorted(float(value) for value in values)
+    mean = math.fsum(ordered) / len(ordered)
+    variance = math.fsum((value - mean) ** 2 for value in ordered) / len(ordered)
+    p95_index = max(0, math.ceil(0.95 * len(ordered)) - 1)
+    return {
+        "mean": mean,
+        "stddev": math.sqrt(variance),
+        "median": (
+            ordered[len(ordered) // 2] if len(ordered) % 2
+            else (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) / 2
+        ),
+        "p95": ordered[p95_index],
+    }
+
+
+def run_repeated_experiment(
+    name: str,
+    retriever: object,
+    cases: Sequence[EvaluationCase],
+    output_dir: str | Path,
+    *,
+    repetitions: int = 3,
+    warmup_runs: int = 1,
+    ks: Sequence[int] = (1, 3, 5),
+    config: Mapping[str, object] | None = None,
+    seed: int | None = None,
+) -> dict[str, object]:
+    """Warm up, repeat an unchanged retrieval configuration, and save every run.
+
+    The seed is recorded for traceability; it does not make external model
+    runtimes or hardware execution deterministic.
+    """
+    if not isinstance(repetitions, int) or isinstance(repetitions, bool) or not 1 <= repetitions <= 10:
+        raise ValueError("repetitions must be an integer between 1 and 10")
+    if not isinstance(warmup_runs, int) or isinstance(warmup_runs, bool) or not 0 <= warmup_runs <= 3:
+        raise ValueError("warmup_runs must be an integer between 0 and 3")
+    if seed is not None and (
+        not isinstance(seed, int) or isinstance(seed, bool) or seed < 0
+    ):
+        raise ValueError("seed must be a non-negative integer or None")
+    retrieve = getattr(retriever, "retrieve", None)
+    if not callable(retrieve):
+        raise TypeError("retriever must provide retrieve()")
+    max_k = max(ks)
+    for _ in range(warmup_runs):
+        for case in cases:
+            retrieve(case.query, top_k=max_k)
+
+    group_id = uuid.uuid4().hex
+    environment = _experiment_environment()
+    saved: list[ExperimentResult] = []
+    for index in range(1, repetitions + 1):
+        result = run_experiment(name, retriever, cases, ks=ks, config=config)
+        result = replace(
+            result,
+            metadata={
+                "run_group_id": group_id,
+                "repetition_index": index,
+                "repetitions": repetitions,
+                "warmup_runs": warmup_runs,
+                "seed": seed,
+                "environment": environment,
+            },
+        )
+        save_experiment(result, output_dir)
+        saved.append(result)
+
+    metric_names = sorted(
+        set.intersection(*(set(item.metrics) for item in saved))
+    )
+    summary = {
+        metric: _distribution([float(item.metrics[metric]) for item in saved])
+        for metric in metric_names
+    }
+    query_latencies = [
+        query.latency_ms for item in saved for query in item.query_results
+    ]
+    return {
+        "run_group_id": group_id,
+        "name": name,
+        "repetitions": repetitions,
+        "warmup_runs": warmup_runs,
+        "seed": seed,
+        "run_ids": [item.run_id for item in saved],
+        "summary": summary,
+        "query_latency_ms": _distribution(query_latencies),
+        "environment": environment,
+        "interpretation_note": (
+            "Standard deviation is population standard deviation. p95 uses the "
+            "nearest-rank method. Warm-up calls are excluded from recorded runs. "
+            "A seed is recorded, not globally applied; results are not guaranteed "
+            "to be deterministic across hardware or model runtimes."
+        ),
+    }
 
 
 def save_experiment(result: ExperimentResult, directory: str | Path) -> Path:
