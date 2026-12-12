@@ -352,8 +352,8 @@ def create_app(
     def repeat_benchmark(request: RepeatedExperimentRequest) -> dict[str, object]:
         """Repeat one fixed-benchmark configuration and summarize run variation."""
         from raglab.benchmark import load_benchmark_cases
-        from raglab.experiments import run_repeated_experiment
         from raglab.chunking import chunk_document
+        from raglab.experiments import run_repeated_experiment
 
         data_dir = ROOT / "data" / "benchmark" / "documents"
         cases_path = ROOT / "data" / "benchmark" / "cases.json"
