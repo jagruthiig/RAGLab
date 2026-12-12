@@ -8,11 +8,6 @@ from pathlib import Path
 
 from raglab.chunking import Chunk
 from raglab.evaluation import EvaluationCase, evaluate_retriever
-from raglab.vector_store import SearchResult
-
-
-class Retriever:
-    """Structural type for the retrievers used by the benchmark."""
 
 
 def load_benchmark_cases(
