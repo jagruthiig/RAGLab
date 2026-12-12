@@ -5,8 +5,18 @@ import json
 import pytest
 
 from raglab.chunking import Chunk
-from raglab.evaluation import EvaluationCase
-from raglab.experiments import load_experiment_history, run_experiment, save_experiment
+from raglab.evaluation import (
+    EvaluationCase,
+    PassageEvaluationCase,
+    PassageJudgment,
+    SourceEvaluationCase,
+)
+from raglab.experiments import (
+    diagnose_experiment,
+    load_experiment_history,
+    run_experiment,
+    save_experiment,
+)
 from raglab.vector_store import SearchResult
 
 
@@ -93,3 +103,79 @@ def test_run_experiment_validates_inputs() -> None:
             [EvaluationCase("q", {"a": 1})],
             ks=(1, 1),
         )
+
+
+
+def test_diagnose_experiment_identifies_wrong_passage_and_duplicate_dominance():
+    chunks = [
+        Chunk(
+            id="wrong-a", document_id="a", text="intro",
+            metadata={"source": "a.md"}, start_char=0, end_char=5,
+        ),
+        Chunk(
+            id="wrong-a-2", document_id="a", text="more intro",
+            metadata={"source": "a.md"}, start_char=6, end_char=16,
+        ),
+        Chunk(
+            id="evidence-a", document_id="a", text="answer evidence",
+            metadata={"source": "a.md"}, start_char=20, end_char=35,
+        ),
+        make_chunk("other", "other.md"),
+    ]
+    retriever = FakeRetriever(chunks, ["wrong-a", "wrong-a-2", "other"])
+    cases = [EvaluationCase("find evidence", {"evidence-a": 3})]
+    result = run_experiment("diagnostic-test", retriever, cases, ks=(1, 3))
+    diagnosed = diagnose_experiment(
+        result,
+        [SourceEvaluationCase("find evidence", {"a.md": 3})],
+        [
+            PassageEvaluationCase(
+                "find evidence",
+                (PassageJudgment("answer", "a.md", 20, 35, 3),),
+            )
+        ],
+    )
+
+    query = diagnosed.query_results[0]
+    assert "right_source_wrong_passage" in query.failure_categories
+    assert "duplicate_source_dominance" in query.failure_categories
+    assert diagnosed.metrics["diagnostic_right_source_wrong_passage_rate"] == 1.0
+    assert query.diagnostic_notes
+
+
+def test_diagnose_experiment_identifies_low_ranked_evidence():
+    chunks = [
+        make_chunk("other", "other.md"),
+        Chunk(
+            id="evidence", document_id="a", text="evidence",
+            metadata={"source": "a.md"}, start_char=10, end_char=18,
+        ),
+    ]
+    result = run_experiment(
+        "low-rank", FakeRetriever(chunks, ["other", "evidence"]),
+        [EvaluationCase("q", {"evidence": 3})], ks=(1, 2),
+    )
+    diagnosed = diagnose_experiment(
+        result,
+        [SourceEvaluationCase("q", {"a.md": 3})],
+        [PassageEvaluationCase("q", (PassageJudgment("p", "a.md", 10, 18, 3),))],
+    )
+
+    assert "relevant_passage_ranked_low" in diagnosed.query_results[0].failure_categories
+
+
+def test_diagnose_experiment_identifies_missing_relevant_source():
+    chunks = [make_chunk("other", "other.md")]
+    result = run_experiment(
+        "missing-source", FakeRetriever(chunks, ["other"]),
+        [EvaluationCase("q", {"missing": 3})], ks=(1,),
+    )
+    diagnosed = diagnose_experiment(
+        result,
+        [SourceEvaluationCase("q", {"wanted.md": 3})],
+        [PassageEvaluationCase("q", (PassageJudgment("p", "wanted.md", 0, 2, 3),))],
+    )
+
+    assert diagnosed.query_results[0].failure_categories == (
+        "relevant_source_not_retrieved",
+    )
