@@ -7,7 +7,9 @@ import pytest
 from raglab.chunking import Chunk
 from raglab.evaluation import (
     EvaluationCase,
+    SourceEvaluationCase,
     evaluate_retriever,
+    evaluate_retriever_by_source,
     ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
@@ -137,3 +139,45 @@ def test_mrr_is_reciprocal_of_first_relevant_rank() -> None:
 def test_ndcg_rejects_boolean_relevance_grade() -> None:
     with pytest.raises(ValueError, match="non-negative integers"):
         ndcg_at_k(["a"], {"a": True}, 1)
+
+
+
+def test_source_evaluation_counts_each_source_only_once():
+    class SourceRetriever:
+        def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
+            sources = ["alpha.md", "alpha.md", "beta.md"]
+            return [
+                SearchResult(
+                    chunk=Chunk(
+                        id=f"chunk-{index}",
+                        document_id=source,
+                        text=source,
+                        metadata={"source": source},
+                        start_char=0,
+                        end_char=len(source),
+                    ),
+                    score=1.0,
+                )
+                for index, source in enumerate(sources[:top_k])
+            ]
+
+    metrics = evaluate_retriever_by_source(
+        SourceRetriever(),
+        [SourceEvaluationCase("find alpha", {"alpha.md": 3, "beta.md": 1})],
+        ks=(1, 2, 3),
+    )
+
+    assert metrics["source_recall@1"] == pytest.approx(0.5)
+    assert metrics["source_recall@2"] == pytest.approx(1.0)
+    assert metrics["source_recall@3"] == pytest.approx(1.0)
+    assert metrics["source_mrr"] == pytest.approx(1.0)
+    assert metrics["source_ndcg@2"] == pytest.approx(1.0)
+
+
+def test_source_evaluator_requires_cases_and_valid_ks():
+    with pytest.raises(ValueError, match="cases"):
+        evaluate_retriever_by_source(FakeRetriever({}), [])
+    with pytest.raises(ValueError, match="ks"):
+        evaluate_retriever_by_source(
+            FakeRetriever({}), [SourceEvaluationCase("q", {"a.md": 1})], ks=(1, 1)
+        )
