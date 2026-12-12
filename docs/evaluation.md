@@ -61,10 +61,10 @@ first retrieved chunk. It then calculates:
 - `source_ndcg@K`: graded ranking quality over unique sources.
 
 Use `evaluate_retriever_by_source` with `SourceEvaluationCase` objects. It accepts an optional `candidate_k`; ablation runs pass the full chunk count so source ranks are built from the full available corpus rather than a truncated top-K chunk list.
-Source-level metrics are more appropriate for the current source-labelled
-benchmark when comparing chunking configurations. They do not prove that the
-retrieved passage within a source contains the answer; passage-level labels
-are still needed for that.
+Source-level metrics are useful for document discovery and comparing
+chunking configurations. They do not prove that the retrieved passage within
+a source contains the answer; use the passage-level metrics below for that
+finer retrieval check.
 
 
 ## Passage-level evaluation
