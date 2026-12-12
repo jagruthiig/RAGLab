@@ -30,4 +30,4 @@ Do not assume hybrid must win. A small benchmark is useful for checking the pipe
 
 ## Current scope
 
-This is a local baseline runner, not yet a full experiment tracker. It does not save run history, record model versions or timings, split datasets, or provide statistical confidence intervals.
+The runner now saves local experiment records with configuration, aggregate metrics, per-query latency, ranked chunks, and missed relevant chunk IDs. It is still a lightweight tracker: it does not automatically capture every package version or hardware detail, split datasets, or provide statistical confidence intervals. See docs/experiments.md.
