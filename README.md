@@ -13,9 +13,10 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Create local text embeddings using Sentence Transformers (optional dependency).
 - Retrieve relevant chunks with dense vector search and cosine similarity.
 - Retrieve matching terms with BM25 keyword search.
+- Combine dense and BM25 rankings with reciprocal rank fusion (RRF).
 - Keep each result linked to its original document and source.
 
-PDF support, hybrid retrieval, persistent vector storage, and answer generation are not implemented yet.
+PDF support, persistent vector storage, reranking, and answer generation are not implemented yet.
 
 ## How the current code fits together
 
@@ -39,11 +40,17 @@ Text / Markdown files
         v                       v
    DenseRetriever          BM25Retriever
         |                       |
-        v                       v
-  Dense results           Keyword results
+        +-----------+-----------+
+                    |
+                    v
+             HybridRetriever
+          (reciprocal rank fusion)
+                    |
+                    v
+             Ranked results
 ~~~
 
-DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. Both are in-memory baselines; dense search scans every vector, while BM25 scores the stored term counts.
+DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. HybridRetriever combines their rankings using RRF instead of adding raw scores, since cosine similarity and BM25 scores are on different scales. All three are in-memory baselines.
 
 ## Run it locally
 
@@ -56,7 +63,7 @@ cd RAGLab
 python -m venv .venv
 
 # Windows PowerShell
-.venv\\Scripts\\Activate.ps1
+.venv\Scripts\Activate.ps1
 
 # macOS / Linux
 source .venv/bin/activate
@@ -76,9 +83,12 @@ pip install -e ".[dev,embeddings]"
 Put a .txt or .md file inside data/raw/, then run:
 
 ~~~python
+from raglab.bm25 import BM25Retriever
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory
-from raglab.bm25 import BM25Retriever
+from raglab.embedding import SentenceTransformerEmbedder
+from raglab.hybrid import HybridRetriever
+from raglab.retrieval import DenseRetriever
 
 documents = load_directory("data/raw")
 chunks = [
@@ -87,7 +97,9 @@ chunks = [
     for chunk in chunk_document(document)
 ]
 
-retriever = BM25Retriever()
+dense = DenseRetriever(SentenceTransformerEmbedder())
+keyword = BM25Retriever()
+retriever = HybridRetriever(dense, keyword)
 retriever.add_chunks(chunks)
 
 for result in retriever.retrieve("What does the document explain?", top_k=3):
@@ -104,5 +116,6 @@ A few choices I'm keeping simple for now:
 - Chunk sizes are measured in characters, not tokens.
 - Dense search uses exact cosine similarity and stores vectors in memory.
 - BM25 stores token counts in memory and matches query terms; it does not understand synonyms by itself.
+- Hybrid retrieval uses reciprocal rank fusion. It combines rankings, not raw scores.
 - The loaders support plain text and Markdown only.
 - I'm adding features in small steps and testing each part before building on it.
