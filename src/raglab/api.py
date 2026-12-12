@@ -310,11 +310,12 @@ def create_app(
                     for item in results
                 ],
                 "ground_truth_note": (
-                    "Each ablation record now includes source-level metrics that collapse "
-                    "retrieved chunks to unique source files, so a source contributes only once. "
-                    "Chunk-level metrics still mark every chunk from a relevant source as "
-                    "relevant and can be biased by chunk size. Use source-level metrics for "
-                    "cross-chunking comparisons; add passage-level judgments for finer analysis."
+                    "Ablation records include chunk-, source-, and passage-level metrics. "
+                    "Passage judgments are exact text spans resolved to source offsets; a retrieved "
+                    "chunk is credited when its character range overlaps a judged passage. "
+                    "Source-level metrics remain useful for document discovery. Passage-level "
+                    "metrics provide finer evidence retrieval checks, but this small hand-labelled "
+                    "benchmark is not a broad quality claim."
                 ),
             }
         except ImportError as exc:
