@@ -144,7 +144,7 @@ def test_diagnose_experiment_identifies_wrong_passage_and_duplicate_dominance():
 
     query = diagnosed.query_results[0]
     assert "right_source_wrong_passage" in query.failure_categories
-    assert "duplicate_source_dominance" in query.failure_categories
+    assert "repeated_source_dominance" in query.failure_categories
     assert diagnosed.metrics["diagnostic_right_source_wrong_passage_rate"] == 1.0
     assert query.diagnostic_notes
 
@@ -185,3 +185,32 @@ def test_diagnose_experiment_identifies_missing_relevant_source():
     assert diagnosed.query_results[0].failure_categories == (
         "relevant_source_not_retrieved",
     )
+
+
+
+def test_diagnose_experiment_detects_exact_duplicate_chunk_content():
+    first = Chunk(
+        id="first", document_id="a", text="Repeated evidence text",
+        metadata={"source": "a.md"}, start_char=0, end_char=22,
+    )
+    second = Chunk(
+        id="second", document_id="a", text="  Repeated   evidence text ",
+        metadata={"source": "a.md"}, start_char=30, end_char=57,
+    )
+    result = run_experiment(
+        "duplicate-content",
+        FakeRetriever([first, second], ["first", "second"]),
+        [EvaluationCase("q", {"first": 1})],
+        ks=(1, 2),
+    )
+    diagnosed = diagnose_experiment(
+        result,
+        [SourceEvaluationCase("q", {"a.md": 1})],
+        [
+            PassageEvaluationCase(
+                "q", (PassageJudgment("p", "a.md", 100, 110, 1),)
+            )
+        ],
+    )
+
+    assert "exact_duplicate_chunk_content" in diagnosed.query_results[0].failure_categories
