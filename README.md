@@ -1,99 +1,48 @@
-# RAGLab — Retrieval Engineering & Evaluation Platform
+# RAGLab
 
-RAGLab is an open-source learning and engineering platform for building, benchmarking, evaluating, and improving Retrieval-Augmented Generation (RAG) pipelines.
+I'm building RAGLab to understand how a Retrieval-Augmented Generation (RAG) system works under the hood. The aim is to build a document question-answering system, then test different ways of finding useful information from documents.
 
-It is designed to answer two questions:
+I'm starting with the basics instead of relying on a large RAG framework. That means writing and testing the smaller pieces first.
 
-1. **Can a RAG application answer questions over a document collection with useful, traceable evidence?**
-2. **How do we know which retrieval and pipeline configuration works best, and why?**
+## What works right now
 
-RAGLab is not a new RAG algorithm. It is a controlled environment for implementing and comparing established RAG techniques.
+- Load UTF-8 `.txt` and `.md` files.
+- Normalize line endings and keep the original paragraph breaks.
+- Give each document a repeatable ID and store its source path.
+- Split documents into character-based chunks with optional overlap.
+- Keep each chunk linked to its original document, including its source and character positions.
 
-## Project goals
+PDF support, embeddings, search, and answer generation are not implemented yet.
 
-- Build a working document question-answering application.
-- Implement retrieval methods as replaceable components.
-- Run repeatable experiments over a fixed evaluation dataset.
-- Measure retrieval quality, answer quality, citation quality, and latency.
-- Inspect failure cases instead of relying on a single aggregate score.
-- Document trade-offs so results are explainable and reproducible.
+## How the current code fits together
 
-## Planned capabilities
+~~~text
+Text / Markdown files
+        |
+        v
+  load_directory()
+        |
+        v
+     Document
+        |
+        v
+  chunk_document()
+        |
+        v
+      Chunks
+  (text + source + offsets)
+~~~
 
-| Area | Planned approaches / measurements |
-|---|---|
-| Ingestion | Text and Markdown loading, normalization, metadata; PDF planned |
-| Chunking | Fixed-size, overlap, and structure-aware strategies |
-| Retrieval | Dense, BM25, hybrid |
-| Ranking | Optional cross-encoder reranking |
-| Generation | Evidence-grounded answers with citations |
-| Retrieval evaluation | Recall@K, MRR, nDCG |
-| Answer evaluation | Faithfulness and citation correctness |
-| Operations | Latency, experiment tracking, failure inspection |
+The next part of the project is to turn these chunks into searchable representations and retrieve relevant ones for a question.
 
-These capabilities will be implemented incrementally. A metric or technique will only be marked complete once it has code and tests.
-
-## Architecture
-
-The system is organized around separable components:
-
-```text
-Documents
-   |
-   v
-Ingestion -> Chunking -> Indexing
-                         |       |
-                         v       v
-                    Dense Index  BM25 Index
-                         |       |
-                         +---+---+
-                             v
-                       Retrieval
-                             |
-                       (Reranking)
-                             |
-                             v
-                       Context Builder
-                             |
-                             v
-                       Answer Generator
-                             |
-                    Answer + Citations
-
-Evaluation Dataset -> Retrieval Metrics / Answer Metrics / Latency
-                                      |
-                                      v
-                              Experiment Reports
-```
-
-## Repository structure
-
-```text
-RAGLab/
-├── docs/                  # Architecture and engineering notes
-├── src/raglab/            # Installable Python package
-│   ├── __init__.py
-│   ├── config.py           # Validated project settings
-│   └── documents.py        # Document model and text ingestion
-├── tests/                 # Automated tests
-├── data/
-│   ├── raw/                # Input documents (not committed)
-│   └── processed/          # Derived data (not committed)
-├── .gitignore
-├── pyproject.toml         # Build, tooling, and test configuration
-└── README.md
-```
-
-## Quick start
+## Run it locally
 
 Requires Python 3.10 or newer.
 
-```bash
-# Clone the repository
+~~~bash
 git clone https://github.com/jagruthiig/RAGLab.git
 cd RAGLab
 
-# Create and activate a virtual environment
 python -m venv .venv
 
 # Windows PowerShell
@@ -102,40 +51,34 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-# Install the package and development tools
-python -m pip install --upgrade pip
 pip install -e ".[dev]"
-
-# Run the tests
 pytest
-```
+~~~
 
-## Development principles
+## Try the ingestion and chunking code
 
-1. **Modularity:** ingestion, chunking, retrieval, generation, and evaluation have explicit boundaries.
-2. **Reproducibility:** experiments should record their configuration and dataset.
-3. **Measurement before claims:** compare methods on the same evaluation questions and corpus.
-4. **Inspectable behavior:** preserve source identifiers and evidence so failures can be diagnosed.
-5. **Testability:** core logic should be testable without requiring a hosted LLM or paid API.
+Put a `.txt` or `.md` file inside `data/raw/`, then run:
 
-## Roadmap
+~~~python
+from raglab.documents import load_directory
+from raglab.chunking import chunk_document
 
-- [x] Phase 0 — Repository and project foundation
-- [x] Phase 1 — Text/Markdown ingestion and normalized document model
-- [x] Phase 2 — Initial fixed-size character chunking and tests
-- [ ] Phase 3 — Embeddings and vector indexing
-- [ ] Phase 4 — Dense retrieval
-- [ ] Phase 5 — BM25 and hybrid retrieval
-- [ ] Phase 6 — Reranking
-- [ ] Phase 7 — Answer generation and citations
-- [ ] Phase 8 — Retrieval and answer evaluation
-- [ ] Phase 9 — Experiment runner and comparison dashboard
-- [ ] Phase 10 — Deployment, documentation, and reproducibility
+documents = load_directory("data/raw")
 
-## Current status
+for document in documents:
+    chunks = chunk_document(document, chunk_size=500, chunk_overlap=50)
+    for chunk in chunks:
+        print(chunk.metadata["source"], chunk.start_char, chunk.end_char)
+        print(chunk.text)
+~~~
 
-**Milestone 2: initial chunking foundation.** RAGLab now loads normalized text/Markdown documents and splits them into deterministic, overlapping character chunks while preserving source metadata and character offsets. Token-aware and structure-aware chunking, indexing, retrieval, and generation are upcoming milestones.
+## Project notes
 
-## License
+The implementation notes are in the [docs](docs/) folder. Tests live in [tests](tests/).
 
-A license will be selected and added in a later milestone.
+A few choices I'm keeping simple for now:
+
+- Chunk sizes are measured in characters, not tokens.
+- Chunking uses a sliding window; it doesn't preserve sentence boundaries yet.
+- The loaders support plain text and Markdown only.
+- I'm adding features in small steps and testing each part before building on it.
