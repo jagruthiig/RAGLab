@@ -34,14 +34,13 @@ Text / Markdown files
         v
       Chunks
         |
-        v
-      Embed
-        |
-        v
-   DenseRetriever / BM25Retriever
-        |
-        v
- Ranked chunks for a query
+        +-----------------------+
+        |                       |
+        v                       v
+   DenseRetriever          BM25Retriever
+        |                       |
+        v                       v
+  Dense results           Keyword results
 ~~~
 
 DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. Both are in-memory baselines; dense search scans every vector, while BM25 scores the stored term counts.
@@ -79,7 +78,6 @@ Put a .txt or .md file inside data/raw/, then run:
 ~~~python
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory
-from raglab.embedding import SentenceTransformerEmbedder
 from raglab.bm25 import BM25Retriever
 
 documents = load_directory("data/raw")
