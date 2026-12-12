@@ -97,8 +97,8 @@ Compare two different saved run IDs:
 ```json
 {
   "run_ids": [
-    "first-32-character-run-id",
-    "second-32-character-run-id"
+    "11111111111111111111111111111111",
+    "22222222222222222222222222222222"
   ]
 }
 ```
