@@ -187,13 +187,24 @@ def test_source_evaluator_requires_cases_and_valid_ks():
 
 
 
-def test_source_evaluator_rejects_candidate_pool_smaller_than_k():
-    with pytest.raises(ValueError, match="candidate_k"):
+def test_source_and_passage_evaluators_reject_non_positive_candidate_pool():
+    with pytest.raises(ValueError, match="positive integer"):
         evaluate_retriever_by_source(
             FakeRetriever({}),
             [SourceEvaluationCase("q", {"a.md": 1})],
             ks=(1, 3),
-            candidate_k=2,
+            candidate_k=0,
+        )
+    with pytest.raises(ValueError, match="positive integer"):
+        evaluate_retriever_by_passage(
+            FakeRetriever({}),
+            [
+                PassageEvaluationCase(
+                    "q", (PassageJudgment("p", "notes.txt", 0, 2, 1),)
+                )
+            ],
+            ks=(1, 3),
+            candidate_k=0,
         )
 
 
