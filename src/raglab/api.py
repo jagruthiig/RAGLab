@@ -181,6 +181,8 @@ def create_app(
                 status_code=503,
                 detail="RAG pipeline is not configured for this API process.",
             )
+        if not request.question.strip():
+            raise HTTPException(status_code=422, detail="question must not be blank.")
         if not app.state.documents:
             raise HTTPException(
                 status_code=409,
