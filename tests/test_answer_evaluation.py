@@ -4,10 +4,9 @@ import pytest
 
 from raglab.answer_evaluation import (
     AnswerReferenceCase,
-    compare_answer_runs,
-    AnswerReferenceCase,
     ClaimAssessment,
     answer_relevance,
+    compare_answer_runs,
     evaluate_answer,
     evaluate_claim_support,
     load_answer_cases,
