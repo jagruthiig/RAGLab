@@ -147,3 +147,14 @@ def test_compare_answer_runs_rejects_wrong_question_order(citations):
     response = make_response("Some answer", citations)
     with pytest.raises(ValueError, match="question order"):
         compare_answer_runs({"dense": [response]}, cases)
+
+
+def test_claim_marked_supported_without_evidence_is_not_counted(citations):
+    response = make_response("An answer.", citations)
+    result = evaluate_claim_support(
+        response,
+        [ClaimAssessment("Unsupported claim.", True)],
+    )
+    assert result.faithfulness == 0.0
+    assert result.unsupported_claims == ("Unsupported claim.",)
+    assert result.invalid_evidence_claims == ("Unsupported claim.",)
