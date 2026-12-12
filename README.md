@@ -194,3 +194,8 @@ The answer-evaluation module checks whether inline labels such as `[S1]` refer t
 ## Evaluate generated answers
 
 The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, and a claim-level review record that can be filled by human reviewers. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+
+
+## Run the API
+
+A FastAPI layer is available for uploading text/Markdown files and asking questions over the configured RAG pipeline. Install it with `pip install -e ".[api,generation]"` and follow [docs/api.md](docs/api.md) to create and run the app. The API is a local-development interface; indexes are in memory and it is not configured for public deployment.
