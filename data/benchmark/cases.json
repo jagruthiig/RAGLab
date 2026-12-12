@@ -58,7 +58,7 @@
         {
           "id": "embedding-space",
           "source": "dense-vectors.md",
-          "text": "Text with related meanings can have vectors that are close under a similarity measure such as cosine similarity.",
+          "text": "Texts with related meanings can have vectors that are close under a similarity measure such as cosine similarity.",
           "grade": 3
         }
       ]
