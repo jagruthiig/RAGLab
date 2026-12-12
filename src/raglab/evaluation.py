@@ -288,9 +288,9 @@ def evaluate_retriever_by_passage(
     retrieval_k = max_k if candidate_k is None else candidate_k
     if (
         not isinstance(retrieval_k, int) or isinstance(retrieval_k, bool)
-        or retrieval_k < max_k
+        or retrieval_k <= 0
     ):
-        raise ValueError("candidate_k must be an integer at least as large as max K")
+        raise ValueError("candidate_k must be a positive integer")
 
     totals = {f"passage_recall@{k}": 0.0 for k in ordered_ks}
     totals.update({f"passage_ndcg@{k}": 0.0 for k in ordered_ks})
