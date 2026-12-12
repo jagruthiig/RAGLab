@@ -145,3 +145,26 @@ Only records containing the selected metric and mean latency are eligible.
 Compare runs made on the same benchmark and compatible settings. If strategies
 or models differ, use the result as a broad shortlist, then run controlled
 comparisons. This is a decision aid, not an automatic production optimizer.
+
+
+## Repeated runs and runtime metadata
+
+Use `run_repeated_experiment` or `POST /experiments/repeat` to evaluate one
+configuration more than once. The runner performs the requested warm-up passes
+without saving them, then writes each measured repetition as a normal JSON
+experiment record. Records share a `metadata.run_group_id` and include their
+repetition index, requested seed, warm-up count, and a small runtime snapshot
+(Python implementation/version, platform, and selected installed package
+versions).
+
+The response summarizes every metric shared by all repetitions with mean,
+population standard deviation, median, and nearest-rank p95. Query latency is
+also summarized across all measured query calls. With very few repetitions,
+p95 is coarse; use more repetitions for a meaningful tail-latency estimate.
+
+The seed is recorded for traceability but is not applied globally. BM25 and
+the current exact vector search are deterministic for fixed inputs, while
+external model runtimes, hardware, and future stochastic components may vary.
+A recorded environment snapshot improves reproducibility but does not guarantee
+bit-for-bit identical results. Compare repeated runs on the same machine,
+benchmark, and configuration before comparing environments.
