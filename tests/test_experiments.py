@@ -15,6 +15,7 @@ from raglab.experiments import (
     diagnose_experiment,
     load_experiment_history,
     run_experiment,
+    run_repeated_experiment,
     save_experiment,
 )
 from raglab.vector_store import SearchResult
@@ -214,3 +215,51 @@ def test_diagnose_experiment_detects_exact_duplicate_chunk_content():
     )
 
     assert "exact_duplicate_chunk_content" in diagnosed.query_results[0].failure_categories
+
+
+
+def test_repeated_experiment_saves_runs_and_summarizes_metrics(tmp_path):
+    chunks = [make_chunk("a", "a.md")]
+    retriever = FakeRetriever(chunks, ["a"])
+    result = run_repeated_experiment(
+        "repeat-test",
+        retriever,
+        [EvaluationCase("q", {"a": 1})],
+        tmp_path,
+        repetitions=3,
+        warmup_runs=1,
+        ks=(1,),
+        seed=42,
+    )
+
+    assert result["repetitions"] == 3
+    assert len(result["run_ids"]) == 3
+    assert result["summary"]["recall@1"]["mean"] == 1.0
+    assert result["summary"]["recall@1"]["stddev"] == 0.0
+    assert result["query_latency_ms"]["p95"] >= 0
+    records = load_experiment_history(tmp_path)
+    assert len(records) == 3
+    assert {record["metadata"]["run_group_id"] for record in records} == {
+        result["run_group_id"]
+    }
+    assert {record["metadata"]["repetition_index"] for record in records} == {1, 2, 3}
+    assert all(record["metadata"]["seed"] == 42 for record in records)
+    assert "python" in records[0]["metadata"]["environment"]
+
+
+@pytest.mark.parametrize(
+    ("repetitions", "warmup_runs"),
+    [(0, 1), (11, 1), (1, -1), (1, 4)],
+)
+def test_repeated_experiment_rejects_invalid_counts(
+    tmp_path, repetitions, warmup_runs
+):
+    with pytest.raises(ValueError):
+        run_repeated_experiment(
+            "invalid",
+            object(),
+            [EvaluationCase("q", {"a": 1})],
+            tmp_path,
+            repetitions=repetitions,
+            warmup_runs=warmup_runs,
+        )
