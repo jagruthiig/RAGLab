@@ -147,6 +147,114 @@ try:
                      for item in history],
                     use_container_width=True, hide_index=True,
                 )
+
+                st.divider()
+                st.subheader("Inspect an experiment")
+                run_options = {
+                    f"{item['name']} · {item['created_at']} · {item['run_id'][:8]}":
+                    item["run_id"]
+                    for item in history
+                }
+                selected_label = st.selectbox(
+                    "Experiment run", list(run_options), key="detail_run"
+                )
+                if st.button("Load experiment details"):
+                    response = client.get(f"/experiments/{run_options[selected_label]}")
+                    response.raise_for_status()
+                    st.session_state["experiment_detail"] = response.json()
+
+                detail = st.session_state.get("experiment_detail")
+                if detail:
+                    st.write("Configuration")
+                    st.json(detail.get("config", {}))
+                    st.write("Aggregate metrics")
+                    st.json(detail.get("metrics", {}))
+                    query_rows = detail.get("query_results", [])
+                    if query_rows:
+                        query_labels = {
+                            f"{index + 1}. {item['query']}": index
+                            for index, item in enumerate(query_rows)
+                        }
+                        selected_query = st.selectbox(
+                            "Inspect benchmark question", list(query_labels),
+                            key="detail_query",
+                        )
+                        query = query_rows[query_labels[selected_query]]
+                        left, right = st.columns(2)
+                        left.metric("Query latency", f"{query['latency_ms']:.2f} ms")
+                        right.metric(
+                            "Relevant chunks found",
+                            f"{len(query['found_relevant_chunk_ids'])}/"
+                            f"{len(query['relevant_chunk_ids'])}",
+                        )
+                        st.write("Per-query metrics")
+                        st.json(query.get("metrics", {}))
+                        st.write("Missed relevant chunk IDs")
+                        st.write(query.get("missed_relevant_chunk_ids") or "None")
+                        st.write("Retrieved ranking")
+                        for item in query.get("retrieved", []):
+                            with st.expander(
+                                f"#{item['rank']} · {item['source']} · "
+                                f"score {item['score']:.4f}"
+                            ):
+                                st.write(item["text"])
+
+                st.divider()
+                st.subheader("Compare two experiment runs")
+                if len(run_options) >= 2:
+                    compare_labels = list(run_options)
+                    first_label = st.selectbox(
+                        "Baseline run", compare_labels, index=0, key="compare_first"
+                    )
+                    second_label = st.selectbox(
+                        "Run to compare", compare_labels, index=1, key="compare_second"
+                    )
+                    if st.button(
+                        "Compare runs",
+                        disabled=run_options[first_label] == run_options[second_label],
+                    ):
+                        response = client.post(
+                            "/experiments/compare",
+                            json={"run_ids": [
+                                run_options[first_label], run_options[second_label]
+                            ]},
+                        )
+                        response.raise_for_status()
+                        st.session_state["experiment_comparison"] = response.json()
+
+                    comparison = st.session_state.get("experiment_comparison")
+                    if comparison:
+                        st.caption(
+                            f"{comparison['first']['name']} → "
+                            f"{comparison['second']['name']}; "
+                            f"{comparison['common_query_count']} common question(s)"
+                        )
+                        metric_rows = [
+                            {"Metric": key, **value}
+                            for key, value in comparison["metrics"].items()
+                        ]
+                        if metric_rows:
+                            st.dataframe(
+                                metric_rows, use_container_width=True, hide_index=True
+                            )
+                            st.bar_chart(
+                                [{"Metric": row["Metric"], "Change": row["delta"]}
+                                 for row in metric_rows],
+                                x="Metric", y="Change",
+                            )
+                        st.write("Per-question differences")
+                        st.dataframe(
+                            [{"Question": row["query"],
+                              "Recall@K / metric changes": row["metric_deltas"],
+                              "Baseline misses": row["first_missed"],
+                              "Compared misses": row["second_missed"],
+                              "Baseline latency (ms)": row["first_latency_ms"],
+                              "Compared latency (ms)": row["second_latency_ms"]}
+                             for row in comparison["query_comparison"]],
+                            use_container_width=True, hide_index=True,
+                        )
+                else:
+                    st.caption("Save at least two experiment runs to compare them.")
             else:
                 st.caption("No saved runs loaded. Refresh experiment history.")
 
