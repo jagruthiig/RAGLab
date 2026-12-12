@@ -77,7 +77,6 @@ def run_chunking_ablation(
     if rerank:
         reranker = CrossEncoderReranker(model_name=reranker_model)
 
-    cases = None
     results: list[ExperimentResult] = []
     for size, overlap, rrf_k, candidate_k in variants:
         chunks: list[Chunk] = [
@@ -87,8 +86,9 @@ def run_chunking_ablation(
                 document, chunk_size=size, chunk_overlap=overlap
             )
         ]
-        if cases is None:
-            cases = load_benchmark_cases(cases_path, chunks)
+        # Chunk IDs depend on chunk size and overlap, so relevance labels
+        # must be remapped for every configuration rather than reused.
+        cases = load_benchmark_cases(cases_path, chunks)
 
         if strategy == "bm25":
             retriever = BM25Retriever()
