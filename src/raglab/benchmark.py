@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from raglab.chunking import Chunk
+from raglab.documents import Document
 from raglab.evaluation import (
     EvaluationCase,
     PassageEvaluationCase,
@@ -138,7 +139,7 @@ def load_source_benchmark_cases(
 
 def load_passage_benchmark_cases(
     path: str | Path,
-    documents: Sequence[object],
+    documents: Sequence[Document],
 ) -> list[PassageEvaluationCase]:
     """Resolve exact benchmark evidence text to offsets in normalized documents.
 
