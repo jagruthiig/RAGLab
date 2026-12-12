@@ -137,3 +137,22 @@ not individual passages. When a source is split into multiple chunks, every
 chunk from that source is currently treated as relevant. The API returns this
 warning with each sweep. Chunk-size and overlap results are therefore
 preliminary, not a reliable passage-level ranking of chunking strategies.
+
+
+## Recommend saved configurations
+
+`POST /experiments/recommend` ranks saved runs using a requested quality
+metric and mean latency. For example:
+
+```json
+{
+  "quality_metric": "passage_coverage@3",
+  "max_latency_ms": 100
+}
+```
+
+The latency ceiling is optional. The response identifies the best-quality run,
+the fastest eligible run, and the Pareto frontier. It does not collapse quality
+and speed into a weighted score. Runs should use the same benchmark and
+compatible evaluation settings; mixed strategies or models need controlled
+follow-up comparisons.
