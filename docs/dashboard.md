@@ -65,3 +65,10 @@ source with the wrong passage, evidence ranked below first place, a missing
 relevant source, or repeated chunks from the same source. These are
 rule-based signals to guide inspection, not proof of the retriever's internal
 failure cause.
+
+
+The experiment comparison view also summarizes observed attribution across
+runs: changed configuration fields, aggregate metric deltas, and per-question
+changes in missed evidence and diagnostic categories. Treat this as debugging
+evidence rather than a causal conclusion; isolate one setting and repeat the
+experiment before attributing an improvement to it.
