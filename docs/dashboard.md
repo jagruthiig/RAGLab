@@ -79,3 +79,16 @@ metric and mean latency. It shows the best-quality run, the fastest run, and
 the Pareto-efficient trade-offs, with an optional latency ceiling. It does not
 create a weighted score or automatically change the active retriever; use the
 shortlist to plan a controlled follow-up experiment.
+
+
+## Repeated experiment runs
+
+The Retrieval lab can repeat one selected strategy against the fixed benchmark.
+Choose the number of measured repetitions and warm-up passes, with optional
+cross-encoder reranking. The result panel shows metric distributions, query
+latency statistics, the shared run-group ID, and the saved run IDs. Each
+repetition remains available in experiment history and can be inspected or
+compared with the existing tools.
+
+The seed field is recorded as metadata; it is not globally applied and does
+not guarantee deterministic model execution.
