@@ -164,7 +164,7 @@ The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieva
 
 ## Experiment runs
 
-The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The Streamlit retrieval lab can inspect a saved run, explore individual question rankings, compare two runs using metric deltas, latency, and missed evidence, and run controlled ablation matrices over chunking and ranking parameters, with both chunk-level and source-level retrieval metrics. These comparisons are descriptive rather than statistical significance tests. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
+The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The Streamlit retrieval lab can inspect a saved run, explore individual question rankings, compare two runs using metric deltas, latency, and missed evidence, and run controlled ablation matrices over chunking and ranking parameters, with chunk-, source-, and passage-level retrieval metrics. These comparisons are descriptive rather than statistical significance tests. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
 
 
 ## Reranking
