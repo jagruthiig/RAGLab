@@ -141,3 +141,22 @@ def test_retrieval_config_rejects_invalid_values(tmp_path):
         json={"strategy": "unknown", "top_k": 0},
     )
     assert response.status_code == 422
+
+
+def test_bm25_experiment_endpoint_saves_history(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    response = client.post(
+        "/experiments/run",
+        json={"strategies": ["bm25"], "top_k": 5, "rerank_hybrid": False},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["benchmark_documents"] == 4
+    assert payload["benchmark_queries"] == 5
+    assert "bm25" in payload["results"]
+    assert "recall@1" in payload["results"]["bm25"]["metrics"]
+    history = client.get("/experiments/history")
+    assert history.status_code == 200
+    assert len(history.json()) == 1
