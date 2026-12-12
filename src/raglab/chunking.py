@@ -61,7 +61,7 @@ def chunk_document(
     for start in range(0, len(document.text), step):
         end = min(start + chunk_size, len(document.text))
         chunk_text = document.text[start:end]
-        digest_input = f"{document.id}\\0{start}\\0{end}\\0{chunk_text}".encode("utf-8")
+        digest_input = f"{document.id}\0{start}\0{end}\0{chunk_text}".encode("utf-8")
         chunk_id = hashlib.sha256(digest_input).hexdigest()[:16]
 
         chunks.append(
