@@ -198,9 +198,9 @@ The answer-evaluation module includes citation checks, token-overlap precision/r
 
 ## Run the API
 
-A FastAPI layer is available for uploading text/Markdown files and asking questions over the configured RAG pipeline. Install it with `pip install -e ".[api,generation]"` and follow [docs/api.md](docs/api.md) to create and run the app. The API is a local-development interface; indexes are in memory and it is not configured for public deployment.
+The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, and experiment history. See [docs/api.md](docs/api.md). Uploaded indexes are in memory; the API is a local-development interface.
 
 
 ## Streamlit interface
 
-The first Streamlit page connects to the FastAPI backend for document uploads, questions, citations, and the current session's document list. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md). Retrieval strategy selection and experiment comparison are not exposed in the UI yet.
+The Streamlit engineering dashboard connects to FastAPI for document uploads, question answering, citation inspection, retrieval configuration, and fixed-benchmark comparisons. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md).
