@@ -125,3 +125,23 @@ variable at a time, and repeat runs before making a causal claim. Chunk IDs can
 change when chunking changes, so attribution compares missed-item counts and
 diagnostic patterns rather than treating IDs from different chunk layouts as
 directly comparable.
+
+
+## Retrieval configuration recommendations
+
+`POST /experiments/recommend` reads saved experiment records and
+ranks eligible configurations using a selected quality metric and mean retrieval
+latency. It reports the highest-quality run, the fastest run, and the Pareto
+frontier. The dashboard exposes passage coverage, complete passage recall,
+source recall, Recall, and nDCG as quality objectives, with an optional
+latency ceiling.
+
+Quality and latency are kept separate rather than combined with arbitrary
+weights. A run is Pareto-dominated when another run is at least as good on both
+quality and latency and strictly better on one. The frontier contains the
+remaining trade-offs.
+
+Only records containing the selected metric and mean latency are eligible.
+Compare runs made on the same benchmark and compatible settings. If strategies
+or models differ, use the result as a broad shortlist, then run controlled
+comparisons. This is a decision aid, not an automatic production optimizer.
