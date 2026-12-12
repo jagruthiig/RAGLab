@@ -13,6 +13,8 @@ Each execution creates new JSON files. The reports directory is local output and
 
 ## Inspect a run
 
+The API and dashboard can now retrieve an individual run and compare two run IDs. Comparisons show aggregate metric deltas and aligned per-query differences, including latency and missed relevant chunks. A positive Recall/nDCG/MRR delta indicates a higher score; a negative latency delta indicates a faster second run.
+
 The JSON record contains:
 
 - `run_id`, `name`, and `created_at`: identify the run.
@@ -28,4 +30,4 @@ Latency is measured around each call to `retrieve()`. The first call may include
 
 ## Current limits
 
-The runner records the configuration supplied by the script; it does not automatically capture every library version or hardware detail. It also does not yet support experiment filtering, charts, statistical significance tests, or a database-backed history.
+The runner records the configuration supplied by the script; it does not automatically capture every library version or hardware detail. It still does not provide statistical significance tests, repeated-run distributions, experiment filtering, or database-backed history. The dashboard chart is a descriptive view of two runs, not a statistical conclusion.
