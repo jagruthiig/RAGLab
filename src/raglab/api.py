@@ -216,7 +216,9 @@ def create_app(
             raise HTTPException(status_code=502, detail="Could not build retrieval index.") from exc
         active.retriever = retriever
         active.top_k = request.top_k
-        app.state.retrieval_config = request.dict()
+        app.state.retrieval_config = (
+            request.model_dump() if hasattr(request, "model_dump") else request.dict()
+        )
         return dict(app.state.retrieval_config)
 
     @app.post("/experiments/run")
