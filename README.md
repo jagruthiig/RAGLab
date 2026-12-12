@@ -12,9 +12,10 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Split documents into character-based chunks with optional overlap.
 - Create local text embeddings using Sentence Transformers (optional dependency).
 - Retrieve relevant chunks with dense vector search and cosine similarity.
+- Retrieve matching terms with BM25 keyword search.
 - Keep each result linked to its original document and source.
 
-PDF support, keyword search, persistent vector storage, and answer generation are not implemented yet.
+PDF support, hybrid retrieval, persistent vector storage, and answer generation are not implemented yet.
 
 ## How the current code fits together
 
@@ -37,13 +38,13 @@ Text / Markdown files
       Embed
         |
         v
-   DenseRetriever
+   DenseRetriever / BM25Retriever
         |
         v
- Similar chunks for a query
+ Ranked chunks for a query
 ~~~
 
-The retriever uses the same embedding model for document chunks and questions. The index currently lives in memory and checks every stored vector. It is a simple baseline, not a solution for a very large collection.
+DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. Both are in-memory baselines; dense search scans every vector, while BM25 scores the stored term counts.
 
 ## Run it locally
 
@@ -79,7 +80,7 @@ Put a .txt or .md file inside data/raw/, then run:
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory
 from raglab.embedding import SentenceTransformerEmbedder
-from raglab.retrieval import DenseRetriever
+from raglab.bm25 import BM25Retriever
 
 documents = load_directory("data/raw")
 chunks = [
@@ -88,7 +89,7 @@ chunks = [
     for chunk in chunk_document(document)
 ]
 
-retriever = DenseRetriever(SentenceTransformerEmbedder())
+retriever = BM25Retriever()
 retriever.add_chunks(chunks)
 
 for result in retriever.retrieve("What does the document explain?", top_k=3):
@@ -103,6 +104,7 @@ The implementation notes are in the docs/ folder. Tests live in tests/.
 A few choices I'm keeping simple for now:
 
 - Chunk sizes are measured in characters, not tokens.
-- The first index uses exact cosine similarity and stores vectors in memory.
+- Dense search uses exact cosine similarity and stores vectors in memory.
+- BM25 stores token counts in memory and matches query terms; it does not understand synonyms by itself.
 - The loaders support plain text and Markdown only.
 - I'm adding features in small steps and testing each part before building on it.
