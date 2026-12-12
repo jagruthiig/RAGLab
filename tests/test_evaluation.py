@@ -181,3 +181,14 @@ def test_source_evaluator_requires_cases_and_valid_ks():
         evaluate_retriever_by_source(
             FakeRetriever({}), [SourceEvaluationCase("q", {"a.md": 1})], ks=(1, 1)
         )
+
+
+
+def test_source_evaluator_rejects_candidate_pool_smaller_than_k():
+    with pytest.raises(ValueError, match="candidate_k"):
+        evaluate_retriever_by_source(
+            FakeRetriever({}),
+            [SourceEvaluationCase("q", {"a.md": 1})],
+            ks=(1, 3),
+            candidate_k=2,
+        )
