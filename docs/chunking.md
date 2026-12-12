@@ -1,19 +1,14 @@
-# Chunking — First Implementation
+# Splitting documents into chunks
 
-## What chunking does
+Search works better when it can return a relevant passage instead of an entire long document. RAGLab's first chunker uses a simple sliding window over the document text.
 
-Chunking splits a normalized `Document` into smaller passages that can be indexed and retrieved independently. Each `Chunk` retains its parent document ID, source metadata, and character offsets so retrieved evidence can be traced back to its source.
+## Chunk size and overlap
 
-## Current strategy: fixed-size character windows
+- `chunk_size` is the maximum number of characters in one chunk.
+- `chunk_overlap` is how many characters are repeated in the next chunk.
+- The next chunk starts at `chunk_size - chunk_overlap` characters after the previous start.
 
-RAGLab's first strategy uses a sliding window over Python string characters:
-
-- `chunk_size` is the maximum number of characters in a chunk.
-- `chunk_overlap` is the number of trailing characters repeated at the beginning of the next chunk.
-- The step between chunk starts is `chunk_size - chunk_overlap`.
-- The final chunk can be shorter than the configured size.
-
-For example, with text `abcdefghij`, chunk size 4, and overlap 2:
+For example, with `abcdefghij`, a chunk size of 4, and overlap of 2:
 
 | Chunk | Text | Character range |
 |---|---|---|
@@ -22,42 +17,31 @@ For example, with text `abcdefghij`, chunk size 4, and overlap 2:
 | 3 | `efgh` | [4, 8) |
 | 4 | `ghij` | [6, 10) |
 
-Ranges are zero-based and end-exclusive, matching Python slicing.
+The ranges start at zero and the end position is not included, just like Python string slices.
 
-## Why overlap?
+## Why repeat some text?
 
-A relevant sentence or fact can fall across a chunk boundary. Overlap gives the next chunk some of the preceding context, reducing the chance that a boundary splits useful information into disconnected pieces.
+A sentence or useful detail might sit right at a chunk boundary. Repeating a little text gives the next chunk some context. Too much overlap, though, means more stored text and more similar results during search. We'll need to measure the trade-off later.
 
-Overlap is not free: it creates duplicate text in the index, increases storage, and can return near-duplicate results. Its value must be evaluated rather than assumed.
+## What a chunk keeps
 
-## Traceability and IDs
-
-Every chunk stores:
-
-- `document_id`: the parent document's ID
-- `metadata`: a copy of the document's source metadata
-- `start_char` and `end_char`: its position in the normalized document text
-- `id`: a deterministic SHA-256-derived identifier based on the parent ID, offsets, and chunk text
-
-This information will later support source citations, deduplication, and error analysis.
+Each `Chunk` stores its own ID, the parent document ID, the text, a copy of the source metadata, and its start and end character positions. This lets us trace a retrieved passage back to the original file.
 
 ## Current limitations
 
-This implementation counts characters, not model tokens. Character counts do not correspond exactly to token counts: different words, punctuation, languages, and tokenizers produce different token lengths. The strategy also does not try to preserve sentence or paragraph boundaries.
+This version counts Python characters, not model tokens. It also cuts at fixed positions, so it can split a sentence. That's fine for a first baseline; later we can compare it with token-based or sentence-aware approaches.
 
-These are deliberate limitations for the first baseline. Later experiments can compare token-aware and structure-aware chunking using the same evaluation questions and retrieval metrics.
+## Example
 
-## Usage
-
-```python
-from raglab.chunking import chunk_document
+~~~python
 from raglab.documents import load_directory
+from raglab.chunking import chunk_document
 
 documents = load_directory("data/raw")
 
 for document in documents:
     chunks = chunk_document(document, chunk_size=500, chunk_overlap=50)
     for chunk in chunks:
-        print(chunk.id, chunk.metadata["source"])
-        print(chunk.start_char, chunk.end_char, chunk.text)
-```
+        print(chunk.metadata["source"], chunk.start_char, chunk.end_char)
+        print(chunk.text)
+~~~
