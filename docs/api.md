@@ -51,6 +51,7 @@ uvicorn serve:app --reload
 | GET | `/experiments/{run_id}` | Inspect aggregate and per-query results for one run |
 | POST | `/experiments/compare` | Compare two saved runs, including metric deltas and missed chunks |
 | POST | `/experiments/ablation` | Run a bounded chunking, RRF, and reranking parameter sweep |
+| POST | `/experiments/recommend` | Rank saved runs by a selected quality metric and latency |
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
