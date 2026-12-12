@@ -38,6 +38,8 @@ data/processed/*
 artifacts/
 indexes/
 experiments/runs/
+reports/experiments/
+
 
 # Editors and operating systems
 .vscode/
