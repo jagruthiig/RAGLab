@@ -268,4 +268,16 @@ def diagnose_experiment(
             )
         )
 
-    return replace(result, query_results=tuple(diagnosed))
+    category_counts: dict[str, int] = {}
+    for query_result in diagnosed:
+        for category in query_result.failure_categories:
+            category_counts[category] = category_counts.get(category, 0) + 1
+    diagnostic_rates = {
+        f"diagnostic_{category}_rate": count / len(diagnosed)
+        for category, count in category_counts.items()
+    }
+    return replace(
+        result,
+        metrics={**result.metrics, **diagnostic_rates},
+        query_results=tuple(diagnosed),
+    )
