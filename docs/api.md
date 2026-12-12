@@ -50,6 +50,7 @@ uvicorn serve:app --reload
 | GET | `/experiments/history` | Read saved experiment JSON records |
 | GET | `/experiments/{run_id}` | Inspect aggregate and per-query results for one run |
 | POST | `/experiments/compare` | Compare two saved runs, including metric deltas and missed chunks |
+| POST | `/experiments/ablation` | Run a bounded chunking, RRF, and reranking parameter sweep |
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
@@ -108,3 +109,31 @@ plus per-question metric changes, latency, and missed relevant chunk IDs.
 Positive metric deltas generally mean improvement for Recall, nDCG, and MRR;
 latency deltas are better when negative. These are descriptive comparisons,
 not statistical significance tests. Run IDs are validated before reading files.
+
+
+## Run an ablation matrix
+
+`POST /experiments/ablation` accepts a controlled parameter matrix. For example:
+
+```json
+{
+  "strategy": "bm25",
+  "chunk_sizes": [250, 500, 1000],
+  "chunk_overlaps": [0, 50],
+  "top_k": 5,
+  "rrf_constants": [20, 60, 100],
+  "rerank": false,
+  "candidate_ks": [20]
+}
+```
+
+The runner saves each configuration as a normal experiment record, so it can
+be inspected and compared through the existing history and detail endpoints.
+The matrix is limited to 40 configurations per request. RRF values matter only
+for hybrid retrieval; candidate-pool values matter only when reranking is on.
+
+**Ground-truth limitation:** the current benchmark labels relevant source files,
+not individual passages. When a source is split into multiple chunks, every
+chunk from that source is currently treated as relevant. The API returns this
+warning with each sweep. Chunk-size and overlap results are therefore
+preliminary, not a reliable passage-level ranking of chunking strategies.
