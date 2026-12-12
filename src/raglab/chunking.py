@@ -54,7 +54,7 @@ def chunk_document(
     if chunk_overlap >= chunk_size:
         raise ValueError("chunk_overlap must be smaller than chunk_size")
 
-    chunks: list[Chunk] =
+    chunks: list[Chunk] = []
     step = chunk_size - chunk_overlap
 
     for start in range(0, len(document.text), step):
