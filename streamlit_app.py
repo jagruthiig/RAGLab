@@ -202,6 +202,65 @@ try:
                 st.info(ablation_result["ground_truth_note"])
 
             st.divider()
+            st.subheader("Find a promising configuration")
+            st.caption(
+                "Rank saved runs by a chosen retrieval-quality metric and latency. "
+                "This does not invent a combined score."
+            )
+            recommendation_metric = st.selectbox(
+                "Quality metric",
+                ["passage_coverage@3", "passage_complete_recall@3",
+                 "source_recall@3", "recall@3", "ndcg@3"],
+                key="recommendation_metric",
+            )
+            use_latency_limit = st.checkbox(
+                "Set a maximum mean latency", key="recommendation_use_latency"
+            )
+            latency_limit = st.number_input(
+                "Maximum mean latency (ms)", min_value=0.1, value=100.0,
+                disabled=not use_latency_limit, key="recommendation_latency",
+            )
+            if st.button("Recommend configurations"):
+                payload = {"quality_metric": recommendation_metric}
+                if use_latency_limit:
+                    payload["max_latency_ms"] = float(latency_limit)
+                response = client.post("/experiments/recommend", json=payload)
+                response.raise_for_status()
+                st.session_state["optimization_recommendations"] = response.json()
+
+            recommendations = st.session_state.get("optimization_recommendations")
+            if recommendations:
+                st.caption(
+                    f"{recommendations['eligible_runs']} saved run(s) eligible "
+                    f"for {recommendations['quality_metric']}."
+                )
+                if recommendations["best_quality"]:
+                    best = recommendations["best_quality"]
+                    fastest = recommendations["fastest"]
+                    left, right = st.columns(2)
+                    left.metric(
+                        "Best quality",
+                        f"{best['quality']:.3f}",
+                        f"{best['name']} · {best['mean_latency_ms']:.1f} ms",
+                    )
+                    right.metric(
+                        "Fastest",
+                        f"{fastest['mean_latency_ms']:.1f} ms",
+                        f"{fastest['name']} · quality {fastest['quality']:.3f}",
+                    )
+                    st.write("Pareto-efficient configurations")
+                    st.dataframe(
+                        [{"Run": item["name"], "Quality": item["quality"],
+                          "Mean latency (ms)": item["mean_latency_ms"],
+                          "Configuration": item["config"]}
+                         for item in recommendations["pareto_frontier"]],
+                        use_container_width=True, hide_index=True,
+                    )
+                    st.info(recommendations["note"])
+                else:
+                    st.info(recommendations["note"])
+
+            st.divider()
             if st.button("Refresh experiment history"):
                 response = client.get("/experiments/history")
                 response.raise_for_status()
