@@ -53,6 +53,11 @@ class AblationRequest(BaseModel):
     candidate_ks: list[int] = Field(default_factory=lambda: [10, 20, 40], min_length=1)
 
 
+class OptimizationRecommendationRequest(BaseModel):
+    quality_metric: str = Field(default="passage_coverage@3", min_length=1, max_length=64)
+    max_latency_ms: float | None = Field(default=None, gt=0)
+
+
 class CitationOutput(BaseModel):
     label: str
     chunk_id: str
@@ -337,6 +342,19 @@ def create_app(
         from raglab.experiments import load_experiment_history
 
         return load_experiment_history(app.state.experiment_dir)
+
+    @app.post("/experiments/recommend")
+    def recommend_optimization(request: OptimizationRecommendationRequest) -> dict[str, object]:
+        """Recommend saved configurations using quality and latency trade-offs."""
+        from raglab.experiments import load_experiment_history
+        from raglab.recommendations import recommend_configurations
+
+        history = load_experiment_history(app.state.experiment_dir)
+        return recommend_configurations(
+            history,
+            quality_metric=request.quality_metric,
+            max_latency_ms=request.max_latency_ms,
+        )
 
     def read_experiment(run_id: str) -> dict[str, object]:
         """Read a saved run after validating its generated UUID-style identifier."""
