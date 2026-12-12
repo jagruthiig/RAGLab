@@ -144,3 +144,15 @@ print(metrics)
 ~~~
 
 Use the same cases and K values when comparing dense, BM25, and hybrid retrieval. The metrics are only as reliable as the relevance labels.
+
+
+## Run the retrieval benchmark
+
+The small fixed benchmark lives in data/benchmark/. It contains four short documents and five questions with relevance labels. To compare all three retrieval methods, install the embedding extra and run:
+
+~~~powershell
+pip install -e ".[dev,embeddings]"
+python scripts/run_benchmark.py
+~~~
+
+The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieval using the same queries and labels. This dataset is a smoke-test benchmark for the experiment pipeline, not evidence that one method is universally better.
