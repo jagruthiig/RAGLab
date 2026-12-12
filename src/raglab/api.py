@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from raglab.chunking import Chunk, chunk_document
+from raglab.chunking import chunk_document
 from raglab.documents import load_directory, load_text_file
 from raglab.rag import RAGPipeline
 from raglab.retrieval import DenseRetriever
@@ -238,7 +238,7 @@ def create_app(
                 result = run_experiment(
                     strategy if not (request.rerank_hybrid and strategy == "hybrid")
                     else "hybrid_reranked",
-                    retriever, cases, ks=(1, 3, request.top_k),
+                    retriever, cases, ks=tuple(sorted({1, 3, request.top_k})),
                     config={"strategy": strategy, "top_k": request.top_k,
                             "rerank": request.rerank_hybrid and strategy == "hybrid"},
                 )
