@@ -1,12 +1,13 @@
-"""Run the local dense, BM25, and hybrid retrieval benchmark."""
+"""Run and save dense, BM25, and hybrid retrieval experiments."""
 
 from pathlib import Path
 
-from raglab.benchmark import compare_retrievers, format_comparison, load_benchmark_cases
+from raglab.benchmark import load_benchmark_cases
 from raglab.bm25 import BM25Retriever
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory
 from raglab.embedding import SentenceTransformerEmbedder
+from raglab.experiments import run_experiment, save_experiment
 from raglab.hybrid import HybridRetriever
 from raglab.retrieval import DenseRetriever
 
@@ -14,6 +15,8 @@ from raglab.retrieval import DenseRetriever
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data" / "benchmark" / "documents"
 CASES_FILE = ROOT / "data" / "benchmark" / "cases.json"
+OUTPUT_DIR = ROOT / "reports" / "experiments"
+EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 def main() -> None:
@@ -25,19 +28,38 @@ def main() -> None:
     ]
     cases = load_benchmark_cases(CASES_FILE, chunks)
 
-    embedder = SentenceTransformerEmbedder()
-    dense = DenseRetriever(embedder)
-    keyword = BM25Retriever()
-    hybrid = HybridRetriever(DenseRetriever(embedder), BM25Retriever())
+    embedder = SentenceTransformerEmbedder(model_name=EMBEDDING_MODEL)
     retrievers = {
-        "dense": dense,
-        "bm25": keyword,
-        "hybrid": hybrid,
+        "dense": DenseRetriever(embedder),
+        "bm25": BM25Retriever(),
+        "hybrid": HybridRetriever(DenseRetriever(embedder), BM25Retriever()),
     }
 
-    results = compare_retrievers(retrievers, chunks, cases, ks=(1, 3, 5))
     print(f"Benchmark: {len(documents)} documents, {len(cases)} queries")
-    print(format_comparison(results))
+    for name, retriever in retrievers.items():
+        retriever.add_chunks(chunks)
+        result = run_experiment(
+            name,
+            retriever,
+            cases,
+            ks=(1, 3, 5),
+            config={
+                "corpus_documents": len(documents),
+                "corpus_chunks": len(chunks),
+                "queries": len(cases),
+                "top_k": 5,
+                "embedding_model": EMBEDDING_MODEL if name in {"dense", "hybrid"} else None,
+            },
+        )
+        saved_path = save_experiment(result, OUTPUT_DIR)
+        print(f"\n{name}")
+        for metric, value in result.metrics.items():
+            print(f"  {metric}: {value:.4f}")
+        print(f"  saved: {saved_path.relative_to(ROOT)}")
+        failures = [
+            item for item in result.query_results if item.missed_relevant_chunk_ids
+        ]
+        print(f"  queries with missed relevant chunks: {len(failures)}/{len(cases)}")
 
 
 if __name__ == "__main__":
