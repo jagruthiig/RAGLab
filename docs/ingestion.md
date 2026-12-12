@@ -1,40 +1,36 @@
-# Document Ingestion — Milestone 1
+# Loading documents
 
-## Goal
+The first step in RAGLab is getting source text into a consistent format.
 
-Convert source files into a consistent representation that later pipeline stages can consume without needing to know how the original file was stored.
+## Supported files
 
-## Document model
+The loader currently reads UTF-8 `.txt` and `.md` files. PDF, Word documents, HTML, and scanned files are not supported yet.
 
-A `Document` contains:
+## Document fields
 
-- `id`: a deterministic 16-character identifier derived from the source label and normalized text.
-- `text`: extracted text with normalized line endings and trimmed document boundaries.
-- `metadata`: source information, including the source label and file type.
+A `Document` stores:
 
-The source metadata is essential for traceability. Later, when a chunk is retrieved, the application must be able to identify the document it came from and provide a useful citation.
+- `id`: a repeatable ID made from the source label and normalized text.
+- `text`: the file content, with line endings standardized and whitespace trimmed from the beginning and end.
+- `metadata`: the source label and file type.
 
-## Supported input formats
+For a directory, the source label is a relative path such as `notes/chapter1.md`. That way, the ID doesn't depend on where the repository was cloned.
 
-The first implementation supports UTF-8 plain text (`.txt`) and Markdown (`.md`). PDF and other formats are deliberately deferred until the basic ingestion contract is tested.
+## Loading a folder
 
-## Directory behavior
+`load_directory()` searches subfolders too and processes supported files in sorted path order. Other file types are skipped. If a supported file is empty or isn't valid UTF-8, loading raises an error instead of silently ignoring it.
 
-`load_directory` searches recursively and processes matching files in sorted path order. Unsupported extensions are ignored. A supported file that cannot be decoded or contains no usable text raises an error; it is not silently discarded.
+~~~python
+from raglab.documents import load_directory
 
-For directory ingestion, source labels are relative paths. This makes document IDs stable across different absolute checkout locations when the relative path and content remain unchanged.
+documents = load_directory("data/raw")
 
-## Why deterministic IDs?
+for document in documents:
+    print(document.id)
+    print(document.metadata["source"])
+    print(document.text)
+~~~
 
-A deterministic ID helps identify the same source content across repeated ingestion runs. The current ID is based on both source label and normalized content:
+## Why keep the source?
 
-`SHA256(source + separator + normalized_text)`
-
-This is a practical first version, not a universal identity scheme. If the content or source path changes, the ID changes. Later stages may need separate document and chunk identifiers.
-
-## Scope and limitations
-
-- Text extraction is not yet implemented for PDF, DOCX, HTML, or scanned documents.
-- UTF-8 is the required encoding.
-- Normalization is intentionally conservative: line endings are standardized and outer whitespace is removed, while internal paragraph and line boundaries are preserved.
-- The loader does not yet persist documents to a database or index.
+Later, when search returns a chunk, RAGLab needs to know which file it came from. Keeping the source information now makes it possible to show useful citations later.
