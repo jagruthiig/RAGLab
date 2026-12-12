@@ -53,6 +53,16 @@ class AblationRequest(BaseModel):
     candidate_ks: list[int] = Field(default_factory=lambda: [10, 20, 40], min_length=1)
 
 
+class RepeatedExperimentRequest(BaseModel):
+    strategy: Literal["bm25", "dense", "hybrid"] = "bm25"
+    top_k: int = Field(default=5, ge=1, le=100)
+    repetitions: int = Field(default=3, ge=1, le=10)
+    warmup_runs: int = Field(default=1, ge=0, le=3)
+    rerank: bool = False
+    candidate_k: int = Field(default=20, ge=1, le=200)
+    seed: int | None = Field(default=None, ge=0)
+
+
 class OptimizationRecommendationRequest(BaseModel):
     quality_metric: str = Field(default="passage_coverage@3", min_length=1, max_length=64)
     max_latency_ms: float | None = Field(default=None, gt=0)
@@ -336,6 +346,48 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Ablation execution failed.") from exc
+
+
+    @app.post("/experiments/repeat")
+    def repeat_benchmark(request: RepeatedExperimentRequest) -> dict[str, object]:
+        """Repeat one fixed-benchmark configuration and summarize run variation."""
+        from raglab.benchmark import load_benchmark_cases
+        from raglab.experiments import run_repeated_experiment
+        from raglab.chunking import chunk_document
+
+        data_dir = ROOT / "data" / "benchmark" / "documents"
+        cases_path = ROOT / "data" / "benchmark" / "cases.json"
+        if not data_dir.exists() or not cases_path.exists():
+            raise HTTPException(status_code=500, detail="Benchmark dataset is missing.")
+        try:
+            documents = load_directory(data_dir)
+            chunks = [
+                chunk for document in documents
+                for chunk in chunk_document(document, chunk_size=1000, chunk_overlap=0)
+            ]
+            cases = load_benchmark_cases(cases_path, chunks)
+            retriever = _build_retriever(
+                request.strategy, rerank=request.rerank,
+                candidate_k=request.candidate_k,
+            )
+            retriever.add_chunks(chunks)
+            return run_repeated_experiment(
+                request.strategy, retriever, cases, app.state.experiment_dir,
+                repetitions=request.repetitions, warmup_runs=request.warmup_runs,
+                ks=tuple(sorted({1, 3, request.top_k})),
+                config={
+                    "strategy": request.strategy, "top_k": request.top_k,
+                    "rerank": request.rerank,
+                    "candidate_k": request.candidate_k if request.rerank else None,
+                },
+                seed=request.seed,
+            )
+        except ImportError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Repeated experiment failed.") from exc
 
     @app.get("/experiments/history")
     def experiment_history() -> list[dict[str, object]]:
