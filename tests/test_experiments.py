@@ -120,11 +120,17 @@ def test_diagnose_experiment_identifies_wrong_passage_and_duplicate_dominance():
             id="evidence-a", document_id="a", text="answer evidence",
             metadata={"source": "a.md"}, start_char=20, end_char=35,
         ),
+        Chunk(
+            id="wrong-a-3", document_id="a", text="still intro",
+            metadata={"source": "a.md"}, start_char=17, end_char=19,
+        ),
         make_chunk("other", "other.md"),
     ]
-    retriever = FakeRetriever(chunks, ["wrong-a", "wrong-a-2", "other"])
+    retriever = FakeRetriever(
+        chunks, ["wrong-a", "wrong-a-2", "wrong-a-3", "other"]
+    )
     cases = [EvaluationCase("find evidence", {"evidence-a": 3})]
-    result = run_experiment("diagnostic-test", retriever, cases, ks=(1, 3))
+    result = run_experiment("diagnostic-test", retriever, cases, ks=(1, 4))
     diagnosed = diagnose_experiment(
         result,
         [SourceEvaluationCase("find evidence", {"a.md": 3})],
