@@ -4,8 +4,6 @@ The goal is to build a RAG system one piece at a time, so each part can be under
 
 ## Current pipeline
 
-This is what the code does today:
-
 ~~~text
 .txt / .md files
       |
@@ -20,12 +18,21 @@ chunk_document()
       |
       v
 Chunk objects
+      |
+      v
+Sentence Transformers
+      |
+      v
+VectorIndex (cosine similarity)
+      |
+      v
+Ranked chunks for a query
 ~~~
 
-The loader reads UTF-8 text and Markdown files, normalizes line endings, and records where each document came from. The chunker splits a document into smaller character windows. Each chunk keeps the parent document ID, source metadata, and its position in the original normalized text.
+The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. The embedder turns each chunk into a vector. The vector index compares a query vector with stored chunk vectors and returns the closest matches.
 
-## What comes next
+## What is not built yet
 
-The chunks will eventually be embedded and indexed so a user can search for relevant passages. After retrieval works, answer generation and evaluation can be added. Those parts are not implemented yet.
+The current index is in memory, so its contents disappear when the Python process ends. Search also checks every vector, which is fine for a small collection but won't scale to a large one.
 
-I'll keep the components separate so that retrieval or chunking approaches can be changed without rewriting the whole application.
+The next steps are to make retrieval easier to use, compare it with keyword search, and later connect retrieved passages to an answer generator.
