@@ -7,9 +7,12 @@ import pytest
 from raglab.chunking import Chunk
 from raglab.evaluation import (
     EvaluationCase,
+    PassageEvaluationCase,
+    PassageJudgment,
     SourceEvaluationCase,
     evaluate_retriever,
     evaluate_retriever_by_source,
+    evaluate_retriever_by_passage,
     ndcg_at_k,
     recall_at_k,
     reciprocal_rank,
@@ -191,4 +194,56 @@ def test_source_evaluator_rejects_candidate_pool_smaller_than_k():
             [SourceEvaluationCase("q", {"a.md": 1})],
             ks=(1, 3),
             candidate_k=2,
+        )
+
+
+
+def test_passage_evaluation_counts_evidence_spans_once():
+    class PassageRetriever:
+        def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
+            chunks = [
+                ("c1", "notes.md", 0, 12),
+                ("c2", "notes.md", 8, 20),
+                ("c3", "other.md", 0, 10),
+            ]
+            return [
+                SearchResult(
+                    chunk=Chunk(
+                        id=chunk_id,
+                        document_id=source,
+                        text="x" * (end - start),
+                        metadata={"source": source},
+                        start_char=start,
+                        end_char=end,
+                    ),
+                    score=1.0,
+                )
+                for chunk_id, source, start, end in chunks[:top_k]
+            ]
+
+    case = PassageEvaluationCase(
+        "find evidence",
+        (
+            PassageJudgment("p1", "notes.md", 5, 15, 3),
+            PassageJudgment("p2", "other.md", 0, 8, 1),
+        ),
+    )
+    metrics = evaluate_retriever_by_passage(
+        PassageRetriever(), [case], ks=(1, 2, 3)
+    )
+
+    assert metrics["passage_recall@1"] == pytest.approx(0.5)
+    assert metrics["passage_recall@2"] == pytest.approx(1.0)
+    assert metrics["passage_mrr"] == pytest.approx(1.0)
+    assert metrics["passage_ndcg@2"] == pytest.approx(1.0)
+
+
+def test_passage_evaluator_rejects_duplicate_passage_ids():
+    with pytest.raises(ValueError, match="unique"):
+        PassageEvaluationCase(
+            "q",
+            (
+                PassageJudgment("same", "a.md", 0, 2, 1),
+                PassageJudgment("same", "b.md", 0, 2, 1),
+            ),
         )
