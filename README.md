@@ -122,7 +122,7 @@ pytest
 
 - [x] Phase 0 — Repository and project foundation
 - [x] Phase 1 — Text/Markdown ingestion and normalized document model
-- [ ] Phase 2 — Chunking strategies and tests
+- [x] Phase 2 — Initial fixed-size character chunking and tests
 - [ ] Phase 3 — Embeddings and vector indexing
 - [ ] Phase 4 — Dense retrieval
 - [ ] Phase 5 — BM25 and hybrid retrieval
@@ -134,7 +134,7 @@ pytest
 
 ## Current status
 
-**Milestone 1: document ingestion foundation.** RAGLab now has a normalized document model, deterministic source-aware IDs, recursive text/Markdown directory loading, and automated tests. PDF extraction, chunking, indexing, retrieval, and generation are upcoming milestones.
+**Milestone 2: initial chunking foundation.** RAGLab now loads normalized text/Markdown documents and splits them into deterministic, overlapping character chunks while preserving source metadata and character offsets. Token-aware and structure-aware chunking, indexing, retrieval, and generation are upcoming milestones.
 
 ## License
 
