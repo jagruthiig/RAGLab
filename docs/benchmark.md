@@ -47,9 +47,9 @@ loader supports two views of those labels:
 
 Ablation records include both metric families. Prefer `source_recall@K`,
 `source_mrr`, and `source_ndcg@K` for comparing chunking configurations.
-These metrics evaluate whether the right document was found, not whether the
-exact answer-bearing passage was retrieved. Passage-level relevance labels are
-the next step for that finer question.
+These metrics evaluate whether the right document was found. The passage-level
+judgments below add a finer check of whether retrieval reaches the
+answer-bearing region.
 
 
 ## Passage-level judgments
