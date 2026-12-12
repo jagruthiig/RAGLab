@@ -259,6 +259,9 @@ def test_bm25_ablation_endpoint_saves_multiple_configurations(tmp_path):
     payload = response.json()
     assert payload["configurations_run"] == 2
     assert len(payload["results"]) == 2
+    assert "source_recall@1" in payload["results"][0]["metrics"]
+    assert "source_ndcg@3" in payload["results"][0]["metrics"]
+    assert "source_mrr" in payload["results"][0]["metrics"]
     assert "ground_truth_note" in payload
     assert len(list((tmp_path / "runs").glob("*.json"))) == 2
 
