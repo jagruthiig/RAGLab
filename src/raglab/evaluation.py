@@ -37,7 +37,7 @@ class EvaluationCase:
         ):
             raise ValueError("relevance grades must be non-negative integers")
         if not any(grade > 0 for grade in self.relevance.values()):
-            raise ValueError("at least one relevance grade must be greater than 0")
+            raise ValueError("at least one relevance grade must be positive")
 
 
 def _unique_in_order(chunk_ids: Sequence[str]) -> list[str]:
@@ -81,10 +81,13 @@ def ndcg_at_k(
     """Return normalized discounted cumulative gain using graded relevance."""
     if k <= 0:
         raise ValueError("k must be greater than 0")
+    if any(
+        not isinstance(grade, int) or isinstance(grade, bool) or grade < 0
+        for grade in relevance.values()
+    ):
+        raise ValueError("relevance grades must be non-negative integers")
     if not relevance or not any(grade > 0 for grade in relevance.values()):
         raise ValueError("relevance must contain a positive relevance grade")
-    if any(not isinstance(grade, int) or grade < 0 for grade in relevance.values()):
-        raise ValueError("relevance grades must be non-negative integers")
 
     retrieved = _unique_in_order(retrieved_ids)[:k]
 
