@@ -17,7 +17,7 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
 
-PDF support, persistent vector storage, reranking, experiment tracking, and answer generation are not implemented yet.
+PDF support, persistent vector storage, reranking, answer generation, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
 
 ## How the current code fits together
 
@@ -156,3 +156,8 @@ python scripts/run_benchmark.py
 ~~~
 
 The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieval using the same queries and labels. This dataset is a smoke-test benchmark for the experiment pipeline, not evidence that one method is universally better.
+
+
+## Experiment runs
+
+The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
