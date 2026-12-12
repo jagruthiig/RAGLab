@@ -297,3 +297,34 @@ def test_ablation_endpoint_rejects_invalid_chunk_overlap(tmp_path):
     )
 
     assert response.status_code == 422
+
+
+def test_optimization_recommendations_endpoint_ranks_saved_runs(tmp_path):
+    run_dir = tmp_path / "runs"
+    run_dir.mkdir()
+    records = [
+        {
+            "run_id": "a" * 32, "name": "quality", "config": {"strategy": "bm25"},
+            "metrics": {"passage_coverage@3": 0.9, "mean_latency_ms": 30.0},
+        },
+        {
+            "run_id": "b" * 32, "name": "fast", "config": {"strategy": "bm25"},
+            "metrics": {"passage_coverage@3": 0.7, "mean_latency_ms": 10.0},
+        },
+    ]
+    for record in records:
+        (run_dir / f"{record['run_id']}.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+    client = TestClient(create_app(experiment_dir=run_dir))
+
+    response = client.post(
+        "/experiments/recommend",
+        json={"quality_metric": "passage_coverage@3", "max_latency_ms": 20},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["eligible_runs"] == 1
+    assert payload["best_quality"]["run_id"] == "b" * 32
+    assert payload["fastest"]["run_id"] == "b" * 32
