@@ -244,9 +244,9 @@ try:
                             chart_values = comparison["metrics"][chart_metric]
                             st.bar_chart(
                                 [
-                                    {"Run": comparison["first"]["name"],
+                                    {"Run": f"{comparison['first']['name']} · {comparison['first']['run_id'][:8]}",
                                      "Value": chart_values["first"]},
-                                    {"Run": comparison["second"]["name"],
+                                    {"Run": f"{comparison['second']['name']} · {comparison['second']['run_id'][:8]}",
                                      "Value": chart_values["second"]},
                                 ],
                                 x="Run", y="Value",
