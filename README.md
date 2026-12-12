@@ -22,7 +22,7 @@ RAGLab is not a new RAG algorithm. It is a controlled environment for implementi
 
 | Area | Planned approaches / measurements |
 |---|---|
-| Ingestion | PDF and text loading, normalization, metadata |
+| Ingestion | Text and Markdown loading, normalization, metadata; PDF planned |
 | Chunking | Fixed-size, overlap, and structure-aware strategies |
 | Retrieval | Dense, BM25, hybrid |
 | Ranking | Optional cross-encoder reranking |
@@ -73,8 +73,12 @@ RAGLab/
 ├── docs/                  # Architecture and engineering notes
 ├── src/raglab/            # Installable Python package
 │   ├── __init__.py
-│   └── config.py           # Validated project settings
+│   ├── config.py           # Validated project settings
+│   └── documents.py        # Document model and text ingestion
 ├── tests/                 # Automated tests
+├── data/
+│   ├── raw/                # Input documents (not committed)
+│   └── processed/          # Derived data (not committed)
 ├── .gitignore
 ├── pyproject.toml         # Build, tooling, and test configuration
 └── README.md
@@ -117,7 +121,7 @@ pytest
 ## Roadmap
 
 - [x] Phase 0 — Repository and project foundation
-- [ ] Phase 1 — Document ingestion and normalized document model
+- [x] Phase 1 — Text/Markdown ingestion and normalized document model
 - [ ] Phase 2 — Chunking strategies and tests
 - [ ] Phase 3 — Embeddings and vector indexing
 - [ ] Phase 4 — Dense retrieval
@@ -130,7 +134,7 @@ pytest
 
 ## Current status
 
-**Milestone 0: project foundation.** The repository currently establishes package configuration, validated settings, architecture notes, and a small automated test suite. Retrieval and generation functionality are upcoming milestones.
+**Milestone 1: document ingestion foundation.** RAGLab now has a normalized document model, deterministic source-aware IDs, recursive text/Markdown directory loading, and automated tests. PDF extraction, chunking, indexing, retrieval, and generation are upcoming milestones.
 
 ## License
 
