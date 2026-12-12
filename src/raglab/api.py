@@ -239,9 +239,13 @@ def create_app(
     @app.post("/experiments/run")
     def run_benchmark(request: ExperimentRequest) -> dict[str, object]:
         """Run selected retrieval methods against the project's fixed benchmark."""
-        from raglab.benchmark import load_benchmark_cases
+        from raglab.benchmark import (
+            load_benchmark_cases,
+            load_passage_benchmark_cases,
+            load_source_benchmark_cases,
+        )
         from raglab.chunking import chunk_document
-        from raglab.experiments import run_experiment, save_experiment
+        from raglab.experiments import diagnose_experiment, run_experiment, save_experiment
 
         data_dir = ROOT / "data" / "benchmark" / "documents"
         cases_path = ROOT / "data" / "benchmark" / "cases.json"
@@ -254,6 +258,8 @@ def create_app(
                 for chunk in chunk_document(document, chunk_size=1000, chunk_overlap=0)
             ]
             cases = load_benchmark_cases(cases_path, chunks)
+            source_cases = load_source_benchmark_cases(cases_path)
+            passage_cases = load_passage_benchmark_cases(cases_path, documents)
             results = {}
             for strategy in dict.fromkeys(request.strategies):
                 retriever = _build_retriever(
@@ -267,6 +273,7 @@ def create_app(
                     config={"strategy": strategy, "top_k": request.top_k,
                             "rerank": request.rerank_hybrid and strategy == "hybrid"},
                 )
+                result = diagnose_experiment(result, source_cases, passage_cases)
                 save_experiment(result, app.state.experiment_dir)
                 results[result.name] = {"run_id": result.run_id, "metrics": dict(result.metrics),
                                         "queries": len(result.query_results)}
