@@ -1,15 +1,18 @@
-"""Structural checks for citations and generated RAG answers."""
+"""Structural and reference-based evaluation for generated RAG answers."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from raglab.rag import RAGResponse, SourceCitation
 
 _CITATION_PATTERN = re.compile(r"\[([A-Za-z][A-Za-z0-9_-]*)\]")
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+_TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,13 +27,60 @@ class CitationValidation:
 
 @dataclass(frozen=True, slots=True)
 class AnswerEvaluation:
-    """Simple structural answer metrics; these do not judge semantic faithfulness."""
+    """Structural answer metrics; these do not judge semantic faithfulness."""
 
     citation_validation: CitationValidation
     sentence_count: int
     cited_sentence_count: int
     citation_coverage: float
     citation_precision: float
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerReferenceCase:
+    """A question and a human-written reference answer for lexical comparison."""
+
+    question: str
+    reference_answer: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.question, str) or not self.question.strip():
+            raise ValueError("question must be a non-empty string")
+        if not isinstance(self.reference_answer, str) or not self.reference_answer.strip():
+            raise ValueError("reference_answer must be a non-empty string")
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerRelevance:
+    """Token-overlap comparison with a reference answer, not semantic judgement."""
+
+    precision: float
+    recall: float
+    f1: float
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimAssessment:
+    """A human- or judge-assessed answer claim and its supporting chunk IDs."""
+
+    claim: str
+    is_supported: bool
+    evidence_chunk_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class GroundingEvaluation:
+    """Claim-level support summary based on supplied assessments."""
+
+    claim_count: int
+    supported_claim_count: int
+    unsupported_claims: tuple[str, ...]
+    invalid_evidence_claims: tuple[str, ...]
+    faithfulness: float
+
+
+def _tokens(text: str) -> list[str]:
+    return _TOKEN_PATTERN.findall(text.casefold())
 
 
 def validate_citations(
@@ -55,11 +105,7 @@ def validate_citations(
 
 
 def evaluate_answer(response: RAGResponse) -> AnswerEvaluation:
-    """Calculate citation-label precision and sentence-level citation coverage.
-
-    Coverage is a heuristic: it counts sentences containing a recognised citation
-    label. It does not establish that the cited passage supports the sentence.
-    """
+    """Calculate citation-label precision and sentence-level citation coverage."""
     validation = validate_citations(response.answer, response.citations)
     sentences = [
         sentence.strip()
@@ -76,9 +122,7 @@ def evaluate_answer(response: RAGResponse) -> AnswerEvaluation:
     citation_precision = (
         len(validation.valid_labels) / referenced_count if referenced_count else 0.0
     )
-    citation_coverage = (
-        cited_sentence_count / len(sentences) if sentences else 0.0
-    )
+    citation_coverage = cited_sentence_count / len(sentences) if sentences else 0.0
 
     return AnswerEvaluation(
         citation_validation=validation,
@@ -86,4 +130,93 @@ def evaluate_answer(response: RAGResponse) -> AnswerEvaluation:
         cited_sentence_count=cited_sentence_count,
         citation_coverage=citation_coverage,
         citation_precision=citation_precision,
+    )
+
+
+def load_answer_cases(path: str | Path) -> list[AnswerReferenceCase]:
+    """Load question/reference-answer pairs from a small JSON evaluation dataset."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError("Answer dataset must contain a 'cases' list")
+
+    cases: list[AnswerReferenceCase] = []
+    for item in data["cases"]:
+        if not isinstance(item, dict):
+            raise ValueError("Each answer case must be an object")
+        cases.append(
+            AnswerReferenceCase(
+                question=item.get("question"),
+                reference_answer=item.get("reference_answer"),
+            )
+        )
+    if not cases:
+        raise ValueError("Answer dataset contains no cases")
+    return cases
+
+
+def answer_relevance(answer: str, reference_answer: str) -> AnswerRelevance:
+    """Calculate token precision/recall/F1 against a reference answer.
+
+    This is a lexical baseline: paraphrases can score poorly, and word overlap
+    does not prove that an answer is correct or relevant.
+    """
+    if not isinstance(answer, str) or not isinstance(reference_answer, str):
+        raise TypeError("answer and reference_answer must be strings")
+    predicted = _tokens(answer)
+    expected = _tokens(reference_answer)
+    if not predicted or not expected:
+        return AnswerRelevance(precision=0.0, recall=0.0, f1=0.0)
+
+    predicted_counts: dict[str, int] = {}
+    expected_counts: dict[str, int] = {}
+    for token in predicted:
+        predicted_counts[token] = predicted_counts.get(token, 0) + 1
+    for token in expected:
+        expected_counts[token] = expected_counts.get(token, 0) + 1
+
+    overlap = sum(
+        min(count, expected_counts.get(token, 0))
+        for token, count in predicted_counts.items()
+    )
+    precision = overlap / len(predicted)
+    recall = overlap / len(expected)
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return AnswerRelevance(precision, recall, f1)
+
+
+def evaluate_claim_support(
+    response: RAGResponse,
+    assessments: Sequence[ClaimAssessment],
+) -> GroundingEvaluation:
+    """Summarise claim support labels and verify referenced evidence chunk IDs.
+
+    Assessments must come from human review or a separately validated judge. This
+    function checks the assessment record; it does not decide entailment itself.
+    """
+    if not assessments:
+        raise ValueError("assessments must contain at least one claim")
+
+    available_chunk_ids = {citation.chunk_id for citation in response.citations}
+    unsupported: list[str] = []
+    invalid_evidence: list[str] = []
+    supported_count = 0
+
+    for assessment in assessments:
+        if not assessment.claim.strip():
+            raise ValueError("claim text cannot be empty")
+        if not isinstance(assessment.is_supported, bool):
+            raise ValueError("is_supported must be a boolean")
+        if any(chunk_id not in available_chunk_ids for chunk_id in assessment.evidence_chunk_ids):
+            invalid_evidence.append(assessment.claim)
+        if assessment.is_supported:
+            supported_count += 1
+        else:
+            unsupported.append(assessment.claim)
+
+    return GroundingEvaluation(
+        claim_count=len(assessments),
+        supported_claim_count=supported_count,
+        unsupported_claims=tuple(unsupported),
+        invalid_evidence_claims=tuple(invalid_evidence),
+        faithfulness=supported_count / len(assessments),
     )
