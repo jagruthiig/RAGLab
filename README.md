@@ -21,7 +21,7 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Check whether generated citation labels refer to retrieved evidence.
 - Calculate basic citation precision and sentence-level citation coverage.
 
-PDF support and persistent vector storage are not implemented yet. A first Streamlit interface is available for document upload, question answering, and source inspection. Experiment runs can be saved locally with per-query retrieval diagnostics.
+PDF support and persistent vector storage are not implemented yet. A first Streamlit interface is available for document upload, question answering, and source inspection. Experiment runs can be saved locally with per-query retrieval diagnostics, including missed evidence, wrong-passage retrieval, low-ranked evidence, repeated sources, and exact duplicate chunk content.
 
 ## How the current code fits together
 
