@@ -1,0 +1,35 @@
+{
+  "cases": [
+    {
+      "query": "Which method measures how much of the relevant material appears in the first few search results?",
+      "relevant_sources": {
+        "retrieval-metrics.md": 3
+      }
+    },
+    {
+      "query": "What is the purpose of inverse document frequency in keyword search?",
+      "relevant_sources": {
+        "bm25-notes.md": 3
+      }
+    },
+    {
+      "query": "Why should dense vector scores and BM25 scores not be added directly?",
+      "relevant_sources": {
+        "hybrid-search.md": 3,
+        "retrieval-metrics.md": 1
+      }
+    },
+    {
+      "query": "How do vector embeddings represent the meaning of text?",
+      "relevant_sources": {
+        "dense-vectors.md": 3
+      }
+    },
+    {
+      "query": "How do we judge whether the first relevant result is near the top?",
+      "relevant_sources": {
+        "retrieval-metrics.md": 3
+      }
+    }
+  ]
+}
