@@ -34,13 +34,19 @@ DenseRetriever                BM25Retriever
           (reciprocal rank fusion)
                     |
                     v
-             Candidate chunks
-                    |
-                    v
         CrossEncoderReranker (optional)
                     |
                     v
-             Ranked results
+              Ranked chunks
+                    |
+                    v
+               RAGPipeline
+                    |
+                    v
+          Grounded text generation
+                    |
+                    v
+        Answer + structured sources
                     |
                     v
              Evaluation metrics
@@ -51,11 +57,17 @@ DenseRetriever                BM25Retriever
 
 The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length. Hybrid retrieval combines the two ranked lists with reciprocal rank fusion (RRF).
 
-The optional cross-encoder reranker receives the query and candidate chunk text together. It scores each pair and reorders the candidate list. It does not search the full corpus, so it cannot recover evidence that the first-stage retriever did not return.
+The optional cross-encoder reranker receives the query and candidate chunk text together. It scores each pair and reorders the candidate list. It cannot recover evidence that the first-stage retriever did not return.
+
+## Answer generation
+
+RAGPipeline passes the question to a retriever, labels the returned chunks, and builds a prompt that tells the language model to answer only from that evidence. The response includes the generated answer and a structured list of the exact source chunks supplied to the model. Inline labels such as [S1] are requested in generated text but are not yet automatically validated.
+
+The OpenAI chat adapter is optional. The core pipeline uses a TextGenerator interface, so it can be tested with a fake generator or connected to another provider without changing retrieval.
 
 ## Evaluation and experiments
 
-The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The fixed example benchmark under data/benchmark/ compares dense, BM25, hybrid, and hybrid-plus-reranking on the same queries and relevance labels.
+The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The fixed example benchmark compares dense, BM25, hybrid, and hybrid-plus-reranking on the same queries and relevance labels.
 
 The experiment runner saves aggregate metrics, per-query latency, ranked chunks, and missed relevant chunk IDs as JSON under reports/experiments/. The output directory is ignored by Git.
 
@@ -63,4 +75,4 @@ The experiment runner saves aggregate metrics, per-query latency, ranked chunks,
 
 The indexes are in memory, so their contents disappear when the Python process ends. Dense search checks every stored vector, which is useful as a transparent baseline but will not scale to a large collection.
 
-The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, answer generation, and a dashboard are not implemented yet.
+The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, automatic citation validation, and answer-quality evaluation are not implemented yet.
