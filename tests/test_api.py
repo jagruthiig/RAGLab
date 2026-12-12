@@ -236,3 +236,45 @@ def test_experiment_compare_requires_two_distinct_runs(tmp_path):
     client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
     response = client.post("/experiments/compare", json={"run_ids": ["a" * 32, "a" * 32]})
     assert response.status_code == 422
+
+
+
+def test_bm25_ablation_endpoint_saves_multiple_configurations(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    response = client.post(
+        "/experiments/ablation",
+        json={
+            "strategy": "bm25",
+            "chunk_sizes": [250, 500],
+            "chunk_overlaps": [0],
+            "top_k": 5,
+            "rrf_constants": [60],
+            "rerank": False,
+            "candidate_ks": [20],
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["configurations_run"] == 2
+    assert len(payload["results"]) == 2
+    assert "ground_truth_note" in payload
+    assert len(list((tmp_path / "runs").glob("*.json"))) == 2
+
+
+def test_ablation_endpoint_rejects_invalid_chunk_overlap(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    response = client.post(
+        "/experiments/ablation",
+        json={
+            "strategy": "bm25",
+            "chunk_sizes": [100],
+            "chunk_overlaps": [100],
+            "rrf_constants": [60],
+            "candidate_ks": [20],
+        },
+    )
+
+    assert response.status_code == 422
