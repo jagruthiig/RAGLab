@@ -1,0 +1,33 @@
+# Benchmark dataset and experiment runner
+
+The benchmark under data/benchmark/ is a small, fixed example corpus. It contains short Markdown documents and queries with relevance grades assigned to source files. The labels are part of the dataset, not generated from any retriever's output.
+
+The runner loads the documents, chunks each file into one chunk (the benchmark files are deliberately short), maps relevant source paths to chunk IDs, and evaluates dense, BM25, and hybrid retrieval using the same cases.
+
+## Run it
+
+Install the development and embedding dependencies:
+
+```powershell
+pip install -e ".[dev,embeddings]"
+```
+
+Then run from the repository root:
+
+```powershell
+python scripts/run_benchmark.py
+```
+
+The first dense run downloads the configured Sentence Transformers model if it is not already cached. The runner prints Recall@1/3/5, MRR, and nDCG@1/3/5 for each method.
+
+## Reading the results
+
+- Recall@K measures how many judged-relevant chunks were retrieved.
+- MRR rewards putting the first relevant chunk near the top.
+- nDCG rewards good ordering and uses the relevance grades.
+
+Do not assume hybrid must win. A small benchmark is useful for checking the pipeline and spotting examples to inspect, but it is not enough to claim a general performance advantage. For a meaningful study, grow the corpus and query set, review relevance labels, and repeat runs with the same settings.
+
+## Current scope
+
+This is a local baseline runner, not yet a full experiment tracker. It does not save run history, record model versions or timings, split datasets, or provide statistical confidence intervals.
