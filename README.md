@@ -14,9 +14,10 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Retrieve relevant chunks with dense vector search and cosine similarity.
 - Retrieve matching terms with BM25 keyword search.
 - Combine dense and BM25 rankings with reciprocal rank fusion (RRF).
+- Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
 
-PDF support, persistent vector storage, reranking, and answer generation are not implemented yet.
+PDF support, persistent vector storage, reranking, experiment tracking, and answer generation are not implemented yet.
 
 ## How the current code fits together
 
@@ -48,6 +49,9 @@ Text / Markdown files
                     |
                     v
              Ranked results
+                    |
+                    v
+             Evaluation metrics
 ~~~
 
 DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. HybridRetriever combines their rankings using RRF instead of adding raw scores, since cosine similarity and BM25 scores are on different scales. All three are in-memory baselines.
@@ -119,3 +123,24 @@ A few choices I'm keeping simple for now:
 - Hybrid retrieval uses reciprocal rank fusion. It combines rankings, not raw scores.
 - The loaders support plain text and Markdown only.
 - I'm adding features in small steps and testing each part before building on it.
+
+
+## Evaluating retrieval
+
+Create evaluation cases with a query and the IDs of chunks judged relevant. Relevance grades can be integers, with larger values meaning more relevant:
+
+~~~python
+from raglab.evaluation import EvaluationCase, evaluate_retriever
+
+cases = [
+    EvaluationCase(
+        query="What does the document say about attention?",
+        relevance={"chunk-id-a": 3, "chunk-id-b": 1},
+    ),
+]
+
+metrics = evaluate_retriever(retriever, cases, ks=(1, 3, 5))
+print(metrics)
+~~~
+
+Use the same cases and K values when comparing dense, BM25, and hybrid retrieval. The metrics are only as reliable as the relevance labels.
