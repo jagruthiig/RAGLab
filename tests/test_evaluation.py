@@ -258,3 +258,63 @@ def test_passage_evaluator_rejects_duplicate_passage_ids():
                 PassageJudgment("same", "b.md", 0, 2, 1),
             ),
         )
+
+
+def test_passage_coverage_merges_overlapping_chunks_without_double_counting():
+    class CoverageRetriever:
+        def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
+            spans = [(0, 5), (3, 8), (8, 10)]
+            return [
+                SearchResult(
+                    chunk=Chunk(
+                        id=f"part-{index}",
+                        document_id="notes.md",
+                        text="x" * (end - start),
+                        metadata={"source": "notes.md"},
+                        start_char=start,
+                        end_char=end,
+                    ),
+                    score=1.0,
+                )
+                for index, (start, end) in enumerate(spans[:top_k])
+            ]
+
+    case = PassageEvaluationCase(
+        "find complete evidence",
+        (PassageJudgment("whole", "notes.md", 0, 10, 3),),
+    )
+    metrics = evaluate_retriever_by_passage(
+        CoverageRetriever(), [case], ks=(1, 2, 3)
+    )
+
+    assert metrics["passage_coverage@1"] == pytest.approx(0.5)
+    # [0, 5] + [3, 8] covers eight distinct characters, not ten.
+    assert metrics["passage_coverage@2"] == pytest.approx(0.8)
+    assert metrics["passage_coverage@3"] == pytest.approx(1.0)
+    assert metrics["passage_complete_recall@1"] == 0.0
+    assert metrics["passage_complete_recall@2"] == 0.0
+    assert metrics["passage_complete_recall@3"] == 1.0
+
+
+def test_passage_coverage_ignores_chunks_from_other_sources():
+    class WrongSourceRetriever:
+        def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
+            chunk = Chunk(
+                id="wrong-source",
+                document_id="other.md",
+                text="x" * 10,
+                metadata={"source": "other.md"},
+                start_char=0,
+                end_char=10,
+            )
+            return [SearchResult(chunk=chunk, score=1.0)]
+
+    case = PassageEvaluationCase(
+        "q", (PassageJudgment("p", "notes.md", 0, 10, 1),)
+    )
+    metrics = evaluate_retriever_by_passage(
+        WrongSourceRetriever(), [case], ks=(1,)
+    )
+
+    assert metrics["passage_coverage@1"] == 0.0
+    assert metrics["passage_complete_recall@1"] == 0.0
