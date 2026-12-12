@@ -250,13 +250,23 @@ def diagnose_experiment(
             notes.append("A chunk overlapping judged evidence appeared at rank 1.")
 
         unique_sources = len(set(retrieved_sources))
-        if (
-            len(retrieved_sources) - unique_sources >= 2
-        ):
-            categories.append("duplicate_source_dominance")
+        repeated_source_count = len(retrieved_sources) - unique_sources
+        if repeated_source_count >= 2:
+            categories.append("repeated_source_dominance")
             notes.append(
                 f"{len(retrieved_sources)} retrieved chunks came from only "
                 f"{unique_sources} unique sources."
+            )
+
+        normalized_texts = [
+            " ".join(str(item.get("text", "")).casefold().split())
+            for item in retrieved
+        ]
+        nonempty_texts = [text for text in normalized_texts if text]
+        if len(nonempty_texts) - len(set(nonempty_texts)) >= 1:
+            categories.append("exact_duplicate_chunk_content")
+            notes.append(
+                "At least two retrieved chunks contain identical normalized text."
             )
 
         diagnosed.append(
