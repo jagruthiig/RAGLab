@@ -11,7 +11,8 @@ from raglab.optimization import run_chunking_ablation
 def make_document() -> Document:
     return Document(
         id="doc-a",
-        text=("BM25 ranks documents using term frequency and inverse document frequency. " * 8),
+        text=("BM25 ranks documents using term frequency and inverse document frequency. "
+              + "Keyword retrieval scores query term matches. " * 7),
         metadata={"source": "a.md", "file_type": ".md"},
     )
 
