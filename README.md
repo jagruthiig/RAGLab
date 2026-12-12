@@ -21,7 +21,7 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Check whether generated citation labels refer to retrieved evidence.
 - Calculate basic citation precision and sentence-level citation coverage.
 
-PDF support, persistent vector storage, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
+PDF support and persistent vector storage are not implemented yet. A first Streamlit interface is available for document upload, question answering, and source inspection. Experiment runs can be saved locally with per-query retrieval diagnostics.
 
 ## How the current code fits together
 
@@ -199,3 +199,8 @@ The answer-evaluation module includes citation checks, token-overlap precision/r
 ## Run the API
 
 A FastAPI layer is available for uploading text/Markdown files and asking questions over the configured RAG pipeline. Install it with `pip install -e ".[api,generation]"` and follow [docs/api.md](docs/api.md) to create and run the app. The API is a local-development interface; indexes are in memory and it is not configured for public deployment.
+
+
+## Streamlit interface
+
+The first Streamlit page connects to the FastAPI backend for document uploads, questions, citations, and the current session's document list. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md). Retrieval strategy selection and experiment comparison are not exposed in the UI yet.
