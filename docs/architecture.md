@@ -19,14 +19,16 @@ chunk_document()
       v
 Chunk objects
       |
-      v
-Sentence Transformers
-      |
-      v
-DenseRetriever  |  BM25Retriever
-      |              |
-      v              v
-Dense results   Keyword results
+      +---------------------------+
+      |                           |
+      v                           v
+Sentence Transformers          Tokenizer
+      |                           |
+      v                           v
+DenseRetriever                BM25Retriever
+      |                           |
+      v                           v
+Dense results                Keyword results
 ~~~
 
 The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length.
