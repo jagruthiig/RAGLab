@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "question": "Which method measures how much relevant material appears in the first few search results?",
+      "reference_answer": "Recall at K measures the fraction of relevant documents or chunks retrieved within the first K results."
+    },
+    {
+      "question": "What is the purpose of inverse document frequency in keyword search?",
+      "reference_answer": "Inverse document frequency gives less weight to terms that occur in many documents and more weight to rarer, more discriminative terms."
+    },
+    {
+      "question": "Why should dense vector scores and BM25 scores not be added directly?",
+      "reference_answer": "Their raw scores have different scales and meanings, so directly adding them can let one method dominate. Rank fusion combines their positions instead."
+    },
+    {
+      "question": "How do vector embeddings represent the meaning of text?",
+      "reference_answer": "An embedding model maps text to a numerical vector where semantically similar text is intended to have nearby vector representations."
+    },
+    {
+      "question": "How do we judge whether the first relevant result is near the top?",
+      "reference_answer": "Mean reciprocal rank averages the reciprocal of the rank of the first relevant result across queries."
+    }
+  ]
+}
