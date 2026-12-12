@@ -3,13 +3,17 @@
 from dataclasses import replace
 from pathlib import Path
 
-from raglab.benchmark import load_benchmark_cases, load_passage_benchmark_cases
+from raglab.benchmark import (
+    load_benchmark_cases,
+    load_passage_benchmark_cases,
+    load_source_benchmark_cases,
+)
 from raglab.bm25 import BM25Retriever
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory
 from raglab.embedding import SentenceTransformerEmbedder
 from raglab.evaluation import evaluate_retriever_by_passage
-from raglab.experiments import run_experiment, save_experiment
+from raglab.experiments import diagnose_experiment, run_experiment, save_experiment
 from raglab.hybrid import HybridRetriever
 from raglab.reranking import CrossEncoderReranker, RerankedRetriever
 from raglab.retrieval import DenseRetriever
@@ -32,6 +36,7 @@ def main() -> None:
     ]
     cases = load_benchmark_cases(CASES_FILE, chunks)
     passage_cases = load_passage_benchmark_cases(CASES_FILE, documents)
+    source_cases = load_source_benchmark_cases(CASES_FILE)
 
     embedder = SentenceTransformerEmbedder(model_name=EMBEDDING_MODEL)
     hybrid = HybridRetriever(DenseRetriever(embedder), BM25Retriever())
@@ -71,6 +76,7 @@ def main() -> None:
             retriever, passage_cases, ks=(1, 3, 5), candidate_k=len(chunks)
         )
         result = replace(result, metrics={**result.metrics, **passage_metrics})
+        result = diagnose_experiment(result, source_cases, passage_cases)
         saved_path = save_experiment(result, OUTPUT_DIR)
         print(f"\n{name}")
         for metric, value in result.metrics.items():
