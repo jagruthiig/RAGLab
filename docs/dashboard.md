@@ -1,6 +1,6 @@
 # Streamlit engineering dashboard
 
-The Streamlit app is a client for FastAPI. It provides four tabs:
+The Streamlit app is a client for FastAPI. Its four tabs provide:
 
 - Upload UTF-8 `.txt` and `.md` documents.
 - Ask questions and inspect source chunks.
