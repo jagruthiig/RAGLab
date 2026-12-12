@@ -18,7 +18,7 @@ Then run from the repository root:
 python scripts/run_benchmark.py
 ```
 
-The first run may download the embedding and cross-encoder models if they are not already cached. The runner prints Recall@1/3/5, MRR, and nDCG@1/3/5 for each method.
+The first run may download the embedding and cross-encoder models if they are not already cached. The runner prints chunk-level Recall@1/3/5, MRR, and nDCG@1/3/5, plus passage-level evidence metrics for each method.
 
 ## Reading the results
 
