@@ -86,3 +86,25 @@ The resulting metrics are `passage_recall@K`, `passage_mrr`, and
 metrics. The overlap rule means this is evidence-span retrieval, not a
 sentence-entailment test: it does not establish that the chunk fully contains
 the passage or that a generated answer is supported by it.
+
+
+## Evidence coverage
+
+Passage overlap is a useful first check, but a one-character overlap should
+not be treated as complete evidence retrieval. The passage evaluator therefore
+also reports two coverage metrics:
+
+- `passage_coverage@K`: average fraction of each positive-grade judged
+  passage covered by the union of the top-K retrieved chunk character spans.
+- `passage_complete_recall@K`: fraction of positive-grade passages fully
+  covered by the top-K retrieved chunks.
+
+Coverage is calculated per source and uses character offsets in the normalized
+document. Intersections are clipped to the judged passage, sorted, and merged
+before counting, so overlapping chunks cannot count the same character twice.
+Different chunks may jointly cover a passage.
+
+These are geometric span-coverage measures, not semantic entailment checks.
+A chunk can cover the annotated characters without actually supporting a
+particular generated claim. The benchmark annotations also remain small and
+hand-labelled, so interpret aggregate results accordingly.
