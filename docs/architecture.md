@@ -1,17 +1,17 @@
 # How RAGLab is put together
 
-The goal is to build a RAG system one piece at a time, so each part can be understood and tested on its own.
+RAGLab builds a retrieval pipeline from smaller components so each stage can be tested and compared.
 
 ## Current pipeline
 
-~~~text
+```text
 .txt / .md files
       |
       v
 load_directory()
       |
       v
-Document
+Document objects
       |
       v
 chunk_document()
@@ -34,22 +34,33 @@ DenseRetriever                BM25Retriever
           (reciprocal rank fusion)
                     |
                     v
-              Ranked candidates
+             Candidate chunks
                     |
                     v
-          Cross-encoder reranking
+        CrossEncoderReranker (optional)
+                    |
+                    v
+             Ranked results
                     |
                     v
              Evaluation metrics
-~~~
+                    |
+                    v
+          Experiment JSON records
+```
 
-The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length. Hybrid retrieval combines the two ranked lists with reciprocal rank fusion (RRF), avoiding direct comparison of their differently scaled raw scores.
+The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length. Hybrid retrieval combines the two ranked lists with reciprocal rank fusion (RRF).
 
-## What is not built yet
+The optional cross-encoder reranker receives the query and candidate chunk text together. It scores each pair and reorders the candidate list. It does not search the full corpus, so it cannot recover evidence that the first-stage retriever did not return.
 
-The current indexes are in memory, so their contents disappear when the Python process ends. Dense search also checks every vector, which is fine for a small collection but will not scale to a large one.
+## Evaluation and experiments
 
-Persistent storage and answer generation are not implemented yet. The optional cross-encoder reranker can reorder a candidate list from an existing retriever. The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. A small fixed benchmark under data/benchmark/ and scripts/run_benchmark.py compare dense, BM25, and hybrid retrieval using the same queries and labels. This is a baseline runner; it does not yet save experiment history or timing.
+The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The fixed example benchmark under data/benchmark/ compares dense, BM25, hybrid, and hybrid-plus-reranking on the same queries and relevance labels.
 
+The experiment runner saves aggregate metrics, per-query latency, ranked chunks, and missed relevant chunk IDs as JSON under reports/experiments/. The output directory is ignored by Git.
 
-The benchmark runner now records each retrieval run as JSON under reports/experiments/. Records include aggregate metrics, per-query latency, ranked evidence, and missed relevant chunk IDs. This makes it possible to inspect failure cases instead of looking only at averages. Local reports are ignored by Git.
+## Current limits
+
+The indexes are in memory, so their contents disappear when the Python process ends. Dense search checks every stored vector, which is useful as a transparent baseline but will not scale to a large collection.
+
+The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, answer generation, and a dashboard are not implemented yet.
