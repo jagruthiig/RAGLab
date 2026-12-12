@@ -46,4 +46,4 @@ The loader reads text and Markdown files and records where each document came fr
 
 The current indexes are in memory, so their contents disappear when the Python process ends. Dense search also checks every vector, which is fine for a small collection but will not scale to a large one.
 
-Reranking, persistent storage, experiment tracking, and answer generation are not implemented yet. The evaluation module now calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The next step is to build a repeatable benchmark dataset and compare the three retrieval methods on it.
+Reranking, persistent storage, experiment tracking, and answer generation are not implemented yet. The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. A small fixed benchmark under data/benchmark/ and scripts/run_benchmark.py compare dense, BM25, and hybrid retrieval using the same queries and labels. This is a baseline runner; it does not yet save experiment history or timing.
