@@ -38,7 +38,7 @@ Do not commit API keys to Git. The OpenAI client reads the key from the environm
 
 The pipeline labels each retrieved chunk as S1, S2, and so on. Those labels are included in the prompt, and the model is instructed to cite them inline. The response also includes a structured list of the exact chunks supplied to the model, including source paths and chunk IDs.
 
-The structured list is the traceable evidence record. Inline citations are generated text and are not yet automatically validated. A later citation-validation step should check that every cited label exists and that cited claims are supported by the referenced chunk.
+The structured list is the traceable evidence record. The answer-evaluation module checks whether inline labels exist in that list and reports citation precision and sentence-level coverage. These checks do not verify that a cited chunk actually supports the associated claim.
 
 ## Abstention and limits
 
