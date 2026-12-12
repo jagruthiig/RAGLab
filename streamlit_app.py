@@ -256,6 +256,15 @@ try:
                         )
                         st.write("Per-query metrics")
                         st.json(query.get("metrics", {}))
+                        st.write("Retrieval diagnosis")
+                        categories = query.get("failure_categories", [])
+                        if categories:
+                            for category in categories:
+                                st.warning(category.replace("_", " ").title())
+                        else:
+                            st.caption("No diagnostic categories recorded for this run.")
+                        for note in query.get("diagnostic_notes", []):
+                            st.write(f"- {note}")
                         st.write("Missed relevant chunk IDs")
                         st.write(query.get("missed_relevant_chunk_ids") or "None")
                         st.write("Retrieved ranking")
