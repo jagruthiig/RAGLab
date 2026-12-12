@@ -131,7 +131,10 @@ def run_chunking_ablation(
             name, retriever, cases, ks=tuple(sorted({1, 3, top_k})), config=config
         )
         source_metrics = evaluate_retriever_by_source(
-            retriever, source_cases, ks=tuple(sorted({1, 3, top_k}))
+            retriever,
+            source_cases,
+            ks=tuple(sorted({1, 3, top_k})),
+            candidate_k=len(chunks),
         )
         result = replace(result, metrics={**result.metrics, **source_metrics})
         save_experiment(result, output_dir)
