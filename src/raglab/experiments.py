@@ -7,7 +7,7 @@ import math
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
@@ -127,7 +127,7 @@ def run_experiment(
     return ExperimentResult(
         run_id=uuid.uuid4().hex,
         name=name,
-        created_at=datetime.now(UTC).isoformat(),
+        created_at=datetime.now(timezone.utc).isoformat(),
         config=dict(config or {}),
         metrics=averaged,
         query_results=tuple(query_results),
