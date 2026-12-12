@@ -6,12 +6,14 @@ import pytest
 
 from raglab.benchmark import (
     compare_retrievers,
+    load_passage_benchmark_cases,
     format_comparison,
     load_benchmark_cases,
     load_source_benchmark_cases,
 )
 from raglab.chunking import Chunk
-from raglab.evaluation import EvaluationCase, SourceEvaluationCase
+from raglab.documents import Document
+from raglab.evaluation import EvaluationCase, PassageEvaluationCase, PassageJudgment, SourceEvaluationCase
 from raglab.vector_store import SearchResult
 
 
@@ -131,3 +133,60 @@ def test_load_source_benchmark_cases_preserves_source_grades(tmp_path):
     assert cases == [
         SourceEvaluationCase("find alpha", {"alpha.md": 3, "beta.md": 1})
     ]
+
+
+
+def test_load_passage_cases_resolves_exact_text_to_document_offsets(tmp_path):
+    passage_text = "The answer-bearing sentence is here."
+    document = Document(
+        id="doc-a",
+        text=f"Intro. {passage_text} Outro.",
+        metadata={"source": "alpha.md", "file_type": ".md"},
+    )
+    path = tmp_path / "cases.json"
+    path.write_text(
+        json.dumps({
+            "cases": [{
+                "query": "find answer",
+                "relevant_passages": [{
+                    "id": "answer",
+                    "source": "alpha.md",
+                    "text": passage_text,
+                    "grade": 3,
+                }],
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    cases = load_passage_benchmark_cases(path, [document])
+
+    start = document.text.index(passage_text)
+    assert cases == [
+        PassageEvaluationCase(
+            "find answer",
+            (PassageJudgment("answer", "alpha.md", start, start + len(passage_text), 3),),
+        )
+    ]
+
+
+def test_load_passage_cases_rejects_text_not_found(tmp_path):
+    document = Document(
+        id="doc-a", text="Some source text.", metadata={"source": "alpha.md"}
+    )
+    path = tmp_path / "cases.json"
+    path.write_text(
+        json.dumps({
+            "cases": [{
+                "query": "q",
+                "relevant_passages": [{
+                    "id": "missing", "source": "alpha.md",
+                    "text": "not in source", "grade": 1,
+                }],
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="not found"):
+        load_passage_benchmark_cases(path, [document])
