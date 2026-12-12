@@ -6,11 +6,18 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from raglab.benchmark import load_benchmark_cases, load_source_benchmark_cases
+from raglab.benchmark import (
+    load_benchmark_cases,
+    load_passage_benchmark_cases,
+    load_source_benchmark_cases,
+)
 from raglab.bm25 import BM25Retriever
 from raglab.chunking import Chunk, chunk_document
 from raglab.documents import Document
-from raglab.evaluation import evaluate_retriever_by_source
+from raglab.evaluation import (
+    evaluate_retriever_by_passage,
+    evaluate_retriever_by_source,
+)
 from raglab.experiments import ExperimentResult, run_experiment, save_experiment
 from raglab.hybrid import HybridRetriever
 from raglab.reranking import CrossEncoderReranker, RerankedRetriever
@@ -80,6 +87,7 @@ def run_chunking_ablation(
         reranker = CrossEncoderReranker(model_name=reranker_model)
 
     source_cases = load_source_benchmark_cases(cases_path)
+    passage_cases = load_passage_benchmark_cases(cases_path, documents)
     results: list[ExperimentResult] = []
     for size, overlap, rrf_k, candidate_k in variants:
         chunks: list[Chunk] = [
@@ -136,7 +144,16 @@ def run_chunking_ablation(
             ks=tuple(sorted({1, 3, top_k})),
             candidate_k=len(chunks),
         )
-        result = replace(result, metrics={**result.metrics, **source_metrics})
+        passage_metrics = evaluate_retriever_by_passage(
+            retriever,
+            passage_cases,
+            ks=tuple(sorted({1, 3, top_k})),
+            candidate_k=len(chunks),
+        )
+        result = replace(
+            result,
+            metrics={**result.metrics, **source_metrics, **passage_metrics},
+        )
         save_experiment(result, output_dir)
         results.append(result)
 
