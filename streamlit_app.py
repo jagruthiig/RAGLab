@@ -149,7 +149,7 @@ try:
                 default=[250, 500, 1000],
             )
             chunk_overlaps = st.multiselect(
-                "Chunk overlaps (characters)", [0, 25, 50, 100],
+                "Chunk overlaps (characters)", [0, 25, 50],
                 default=[0, 50],
             )
             ablation_k = st.number_input(
