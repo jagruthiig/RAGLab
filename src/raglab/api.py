@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Literal
 from uuid import uuid4
 
@@ -36,6 +37,10 @@ class ExperimentRequest(BaseModel):
     )
     top_k: int = Field(default=5, ge=1, le=100)
     rerank_hybrid: bool = False
+
+
+class ExperimentCompareRequest(BaseModel):
+    run_ids: list[str] = Field(min_length=2, max_length=2)
 
 
 class CitationOutput(BaseModel):
@@ -261,6 +266,98 @@ def create_app(
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Benchmark execution failed.") from exc
+
+
+    def read_experiment(run_id: str) -> dict[str, object]:
+        """Read a saved run after validating its generated UUID-style identifier."""
+        if not re.fullmatch(r"[0-9a-f]{32}", run_id):
+            raise HTTPException(status_code=400, detail="Invalid experiment run ID.")
+        path = app.state.experiment_dir / f"{run_id}.json"
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Experiment run not found.")
+        import json
+
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise HTTPException(status_code=500, detail="Experiment record is unreadable.") from exc
+        if not isinstance(record, dict) or record.get("run_id") != run_id:
+            raise HTTPException(status_code=500, detail="Experiment record is invalid.")
+        return record
+
+    @app.get("/experiments/{run_id}")
+    def experiment_detail(run_id: str) -> dict[str, object]:
+        """Return aggregate and per-query diagnostics for one saved run."""
+        return read_experiment(run_id)
+
+    @app.post("/experiments/compare")
+    def compare_experiments(request: ExperimentCompareRequest) -> dict[str, object]:
+        """Compare two saved runs and report metric and per-query differences."""
+        first_id, second_id = request.run_ids
+        if first_id == second_id:
+            raise HTTPException(status_code=422, detail="Choose two different experiment runs.")
+        first = read_experiment(first_id)
+        second = read_experiment(second_id)
+        first_metrics = first.get("metrics", {})
+        second_metrics = second.get("metrics", {})
+        if not isinstance(first_metrics, dict) or not isinstance(second_metrics, dict):
+            raise HTTPException(status_code=500, detail="Experiment metrics are invalid.")
+
+        metric_names = sorted(
+            key for key in first_metrics.keys() & second_metrics.keys()
+            if isinstance(first_metrics[key], (int, float))
+            and isinstance(second_metrics[key], (int, float))
+        )
+        metric_comparison = {
+            key: {
+                "first": first_metrics[key],
+                "second": second_metrics[key],
+                "delta": second_metrics[key] - first_metrics[key],
+            }
+            for key in metric_names
+        }
+
+        def query_map(record: dict[str, object]) -> dict[str, dict[str, object]]:
+            rows = record.get("query_results", [])
+            if not isinstance(rows, list):
+                return {}
+            return {
+                row["query"]: row for row in rows
+                if isinstance(row, dict) and isinstance(row.get("query"), str)
+            }
+
+        first_queries = query_map(first)
+        second_queries = query_map(second)
+        common_queries = sorted(first_queries.keys() & second_queries.keys())
+        query_comparison = []
+        for query in common_queries:
+            left, right = first_queries[query], second_queries[query]
+            left_metrics = left.get("metrics", {})
+            right_metrics = right.get("metrics", {})
+            if not isinstance(left_metrics, dict) or not isinstance(right_metrics, dict):
+                continue
+            shared = left_metrics.keys() & right_metrics.keys()
+            query_comparison.append({
+                "query": query,
+                "metric_deltas": {
+                    key: right_metrics[key] - left_metrics[key]
+                    for key in shared
+                    if isinstance(left_metrics[key], (int, float))
+                    and isinstance(right_metrics[key], (int, float))
+                },
+                "first_missed": left.get("missed_relevant_chunk_ids", []),
+                "second_missed": right.get("missed_relevant_chunk_ids", []),
+                "first_latency_ms": left.get("latency_ms"),
+                "second_latency_ms": right.get("latency_ms"),
+            })
+
+        return {
+            "first": {"run_id": first_id, "name": first.get("name"), "config": first.get("config", {})},
+            "second": {"run_id": second_id, "name": second.get("name"), "config": second.get("config", {})},
+            "metrics": metric_comparison,
+            "common_query_count": len(common_queries),
+            "query_comparison": query_comparison,
+        }
 
     @app.get("/experiments/history")
     def experiment_history() -> list[dict[str, object]]:
