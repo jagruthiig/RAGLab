@@ -60,7 +60,7 @@ first retrieved chunk. It then calculates:
 - `source_mrr`: reciprocal rank of the first relevant source.
 - `source_ndcg@K`: graded ranking quality over unique sources.
 
-Use `evaluate_retriever_by_source` with `SourceEvaluationCase` objects.
+Use `evaluate_retriever_by_source` with `SourceEvaluationCase` objects. It accepts an optional `candidate_k`; ablation runs pass the full chunk count so source ranks are built from the full available corpus rather than a truncated top-K chunk list.
 Source-level metrics are more appropriate for the current source-labelled
 benchmark when comparing chunking configurations. They do not prove that the
 retrieved passage within a source contains the answer; passage-level labels
