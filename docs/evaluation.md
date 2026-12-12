@@ -43,3 +43,25 @@ Every retrieval method must be evaluated with the same queries, chunk corpus, re
 ## Current limits
 
 The evaluator reports mean metrics over the supplied cases. It does not create ground-truth labels, split datasets, persist experiment runs, or assess generated answers. Those are separate tasks. The quality of the numbers depends on the quality and coverage of the relevance judgments.
+
+
+## Source-level evaluation
+
+Chunk-level metrics treat each judged chunk as a separate relevant item. That
+is useful when relevance labels identify exact passages, but it can distort
+comparisons when labels only identify a source document and different
+chunking configurations create different numbers of chunks.
+
+RAGLab now also supports source-level evaluation. It collapses the retrieved
+ranking to unique source paths, keeping each source at the position of its
+first retrieved chunk. It then calculates:
+
+- `source_recall@K`: fraction of relevant sources found in the first K unique sources.
+- `source_mrr`: reciprocal rank of the first relevant source.
+- `source_ndcg@K`: graded ranking quality over unique sources.
+
+Use `evaluate_retriever_by_source` with `SourceEvaluationCase` objects.
+Source-level metrics are more appropriate for the current source-labelled
+benchmark when comparing chunking configurations. They do not prove that the
+retrieved passage within a source contains the answer; passage-level labels
+are still needed for that.
