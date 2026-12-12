@@ -41,6 +41,10 @@ def test_chunking_ablation_runs_and_saves_each_configuration(tmp_path):
     assert len(results) == 2
     assert results[0].config["chunk_size"] == 80
     assert results[1].config["chunk_size"] == 120
+    # Relevance IDs must be rebuilt because chunk IDs change with chunk settings.
+    assert len(results[0].query_results[0].relevant_chunk_ids) > len(
+        results[1].query_results[0].relevant_chunk_ids
+    )
     assert len(list((tmp_path / "runs").glob("*.json"))) == 2
 
 
