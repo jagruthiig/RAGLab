@@ -48,6 +48,8 @@ uvicorn serve:app --reload
 | PUT | `/retrieval/config` | Rebuild uploaded corpus with BM25, dense, or hybrid |
 | POST | `/experiments/run` | Run selected methods on the fixed benchmark |
 | GET | `/experiments/history` | Read saved experiment JSON records |
+| GET | `/experiments/{run_id}` | Inspect aggregate and per-query results for one run |
+| POST | `/experiments/compare` | Compare two saved runs, including metric deltas and missed chunks |
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
@@ -79,3 +81,30 @@ Experiments use the checked-in four-document, five-question benchmark and save p
 ## Limits
 
 Uploads are limited to 5 MB and support UTF-8 text and Markdown. Uploaded documents and active indexes are held in memory; restarting the API clears them. Experiment history is stored as local JSON files. There is no authentication, rate limiting, persistent document index, or production deployment hardening.
+
+
+## Inspect and compare experiments
+
+Use the run ID returned by `POST /experiments/run` or listed by
+`GET /experiments/history` to inspect one saved record:
+
+```text
+GET /experiments/{run_id}
+```
+
+Compare two different saved run IDs:
+
+```json
+{
+  "run_ids": [
+    "first-32-character-run-id",
+    "second-32-character-run-id"
+  ]
+}
+```
+
+The comparison reports the second run's metric change relative to the first,
+plus per-question metric changes, latency, and missed relevant chunk IDs.
+Positive metric deltas generally mean improvement for Recall, nDCG, and MRR;
+latency deltas are better when negative. These are descriptive comparisons,
+not statistical significance tests. Run IDs are validated before reading files.
