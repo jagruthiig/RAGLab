@@ -45,3 +45,6 @@ for document in documents:
         print(chunk.metadata["source"], chunk.start_char, chunk.end_char)
         print(chunk.text)
 ~~~
+
+
+When `chunk_overlap` is omitted, the function uses up to 50 characters of overlap, capped at `chunk_size - 1`. This keeps small custom chunk sizes usable without silently accepting an explicitly invalid overlap. Pass `chunk_overlap=0` for non-overlapping chunks.
