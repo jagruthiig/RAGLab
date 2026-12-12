@@ -9,6 +9,8 @@ from pathlib import Path
 from raglab.chunking import Chunk
 from raglab.evaluation import (
     EvaluationCase,
+    PassageEvaluationCase,
+    PassageJudgment,
     SourceEvaluationCase,
     evaluate_retriever,
 )
@@ -127,6 +129,84 @@ def load_source_benchmark_cases(
         if not isinstance(relevance, dict) or not relevance:
             raise ValueError("Each case needs a non-empty relevant_sources mapping")
         cases.append(SourceEvaluationCase(query=query, relevance=relevance))
+
+    if not cases:
+        raise ValueError("Benchmark file contains no cases")
+    return cases
+
+
+
+def load_passage_benchmark_cases(
+    path: str | Path,
+    documents: Sequence[object],
+) -> list[PassageEvaluationCase]:
+    """Resolve exact benchmark evidence text to offsets in normalized documents.
+
+    Each passage text must occur exactly once in its declared source. This
+    keeps annotations readable while ensuring evaluation uses stable offsets.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError("Benchmark file must contain a 'cases' list")
+
+    document_texts = {
+        document.metadata.get("source", ""): document.text
+        for document in documents
+        if document.metadata.get("source")
+    }
+    cases: list[PassageEvaluationCase] = []
+    for item in data["cases"]:
+        if not isinstance(item, dict):
+            raise ValueError("Each benchmark case must be an object")
+        query = item.get("query")
+        annotations = item.get("relevant_passages")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Each case needs a non-empty query")
+        if not isinstance(annotations, list) or not annotations:
+            raise ValueError(
+                f"Case '{query}' needs a non-empty relevant_passages list"
+            )
+
+        passages: list[PassageJudgment] = []
+        for annotation in annotations:
+            if not isinstance(annotation, dict):
+                raise ValueError("Each passage judgment must be an object")
+            passage_id = annotation.get("id")
+            source = annotation.get("source")
+            text = annotation.get("text")
+            grade = annotation.get("grade")
+            if (
+                not isinstance(passage_id, str) or not passage_id.strip()
+                or not isinstance(source, str) or not source.strip()
+                or not isinstance(text, str) or not text.strip()
+            ):
+                raise ValueError("Passage judgments need id, source, and exact text")
+            if (
+                not isinstance(grade, int) or isinstance(grade, bool) or grade < 0
+            ):
+                raise ValueError("Passage grades must be non-negative integers")
+            if source not in document_texts:
+                raise ValueError(f"Unknown passage source in benchmark: {source}")
+            document_text = document_texts[source]
+            start = document_text.find(text)
+            if start < 0:
+                raise ValueError(
+                    f"Passage text was not found in source '{source}': {passage_id}"
+                )
+            if document_text.find(text, start + 1) >= 0:
+                raise ValueError(
+                    f"Passage text is ambiguous in source '{source}': {passage_id}"
+                )
+            passages.append(
+                PassageJudgment(
+                    id=passage_id,
+                    source=source,
+                    start_char=start,
+                    end_char=start + len(text),
+                    grade=grade,
+                )
+            )
+        cases.append(PassageEvaluationCase(query=query, passages=tuple(passages)))
 
     if not cases:
         raise ValueError("Benchmark file contains no cases")
