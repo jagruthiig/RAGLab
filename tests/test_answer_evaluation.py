@@ -2,7 +2,9 @@
 
 import pytest
 
-from raglab.answer_evaluation import (\n    compare_answer_runs,
+from raglab.answer_evaluation import (
+    AnswerReferenceCase,
+    compare_answer_runs,
     AnswerReferenceCase,
     ClaimAssessment,
     answer_relevance,
