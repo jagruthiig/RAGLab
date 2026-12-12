@@ -268,6 +268,12 @@ def create_app(
             raise HTTPException(status_code=502, detail="Benchmark execution failed.") from exc
 
 
+    @app.get("/experiments/history")
+    def experiment_history() -> list[dict[str, object]]:
+        from raglab.experiments import load_experiment_history
+
+        return load_experiment_history(app.state.experiment_dir)
+
     def read_experiment(run_id: str) -> dict[str, object]:
         """Read a saved run after validating its generated UUID-style identifier."""
         if not re.fullmatch(r"[0-9a-f]{32}", run_id):
@@ -358,12 +364,6 @@ def create_app(
             "common_query_count": len(common_queries),
             "query_comparison": query_comparison,
         }
-
-    @app.get("/experiments/history")
-    def experiment_history() -> list[dict[str, object]]:
-        from raglab.experiments import load_experiment_history
-
-        return load_experiment_history(app.state.experiment_dir)
 
     return app
 
