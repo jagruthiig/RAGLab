@@ -23,16 +23,16 @@ Chunk objects
 Sentence Transformers
       |
       v
-VectorIndex (cosine similarity)
+DenseRetriever
       |
       v
 Ranked chunks for a query
 ~~~
 
-The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. The embedder turns each chunk into a vector. The vector index compares a query vector with stored chunk vectors and returns the closest matches.
+The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. The embedder turns each chunk into a vector. The dense retriever embeds a question with the same model and asks the vector index to return the closest chunks.
 
 ## What is not built yet
 
 The current index is in memory, so its contents disappear when the Python process ends. Search also checks every vector, which is fine for a small collection but won't scale to a large one.
 
-The next steps are to make retrieval easier to use, compare it with keyword search, and later connect retrieved passages to an answer generator.
+Keyword search, reranking, persistent storage, and answer generation are not implemented yet. The next step is to add a keyword-based baseline so we can compare lexical and semantic retrieval on the same documents.
