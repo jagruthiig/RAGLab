@@ -52,11 +52,10 @@ configurations.
 The current benchmark relevance annotations identify source files. The loader
 maps every chunk from a relevant source to a relevant chunk ID. If a source is
 split into multiple chunks, this treats all of those chunks as relevant, even
-when only one passage may answer the query. This can bias Recall and nDCG
-against smaller chunks and makes chunking ablations preliminary. The next
-evaluation improvement should add passage-level relevance labels or a
-source-level metric that counts a source as retrieved when any of its chunks
-appears in the ranking.
+when only one passage may answer the query. This can bias chunk-level Recall
+and nDCG against smaller chunks. Use source-level and passage-level metrics
+for chunking comparisons, while treating the small hand-labelled benchmark
+as a development dataset rather than broad evidence of retrieval quality.
 
 
 ## Source-level metrics in ablation runs
@@ -81,3 +80,25 @@ annotated evidence spans. They complement source-level metrics: source metrics
 show whether retrieval found the right document, while passage metrics check
 whether it reached the answer-bearing region. Neither metric family proves
 that a generated answer is entailed by the retrieved text.
+
+
+## Retrieval failure diagnosis
+
+Every benchmark and ablation run now stores deterministic per-query diagnostic
+categories alongside the ranked chunks:
+
+- `relevant_source_not_retrieved`: none of the retrieved chunks came from a judged relevant source.
+- `right_source_wrong_passage`: a relevant source appeared, but no retrieved chunk overlapped a judged evidence span.
+- `relevant_passage_ranked_low`: evidence was retrieved, but its first overlapping chunk was below rank one.
+- `evidence_retrieved_at_rank_1`: a chunk overlapping judged evidence appeared first.
+- `duplicate_source_dominance`: at least two results beyond the first per-source occurrence were redundant source repeats.
+
+Each query record includes short notes explaining the observed category.
+Aggregate records include a rate for each category observed in that run.
+The Streamlit experiment inspector displays these categories and notes.
+
+These are diagnostic heuristics based on the benchmark labels and returned
+ranking. They identify observable failure patterns; they do not prove the
+underlying cause. For example, a wrong-passage result may come from chunk
+boundaries, lexical mismatch, embedding behavior, or ranking. Inspect the
+retrieved text and configuration before deciding what to change.
