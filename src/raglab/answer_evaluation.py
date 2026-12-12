@@ -206,9 +206,15 @@ def evaluate_claim_support(
             raise ValueError("claim text cannot be empty")
         if not isinstance(assessment.is_supported, bool):
             raise ValueError("is_supported must be a boolean")
-        if any(chunk_id not in available_chunk_ids for chunk_id in assessment.evidence_chunk_ids):
+        evidence_is_valid = bool(assessment.evidence_chunk_ids) and all(
+            chunk_id in available_chunk_ids for chunk_id in assessment.evidence_chunk_ids
+        )
+        if assessment.evidence_chunk_ids and not evidence_is_valid:
             invalid_evidence.append(assessment.claim)
-        if assessment.is_supported:
+        elif assessment.is_supported and not assessment.evidence_chunk_ids:
+            invalid_evidence.append(assessment.claim)
+
+        if assessment.is_supported and evidence_is_valid:
             supported_count += 1
         else:
             unsupported.append(assessment.claim)
