@@ -35,6 +35,9 @@ DenseRetriever                BM25Retriever
                     |
                     v
               Ranked results
+                    |
+                    v
+             Evaluation metrics
 ~~~
 
 The loader reads text and Markdown files and records where each document came from. The chunker splits documents into smaller pieces. Dense retrieval embeds chunks and questions, then compares vectors. BM25 tokenizes chunks and ranks them using term frequency, inverse document frequency, and document length. Hybrid retrieval combines the two ranked lists with reciprocal rank fusion (RRF), avoiding direct comparison of their differently scaled raw scores.
@@ -43,4 +46,4 @@ The loader reads text and Markdown files and records where each document came fr
 
 The current indexes are in memory, so their contents disappear when the Python process ends. Dense search also checks every vector, which is fine for a small collection but will not scale to a large one.
 
-Reranking, persistent storage, and answer generation are not implemented yet. The next step is to evaluate dense, BM25, and hybrid retrieval against the same queries and relevance labels.
+Reranking, persistent storage, experiment tracking, and answer generation are not implemented yet. The evaluation module now calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The next step is to build a repeatable benchmark dataset and compare the three retrieval methods on it.
