@@ -59,7 +59,7 @@ evaluation cutoff. For hybrid retrieval, choose RRF constants. If reranking is
 enabled, choose candidate-pool sizes. Run the matrix to create a saved
 experiment for each configuration. The API limits one matrix to 40 runs.
 
-The benchmark includes source-level and passage-level relevance judgments.
+The benchmark includes source-level and passage-level relevance judgments, including partial and complete evidence-span coverage at each K.
 The experiment inspector displays per-query diagnoses such as a relevant
 source with the wrong passage, evidence ranked below first place, a missing
 relevant source, or repeated chunks from the same source. These are
