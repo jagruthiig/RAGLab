@@ -67,7 +67,7 @@ The OpenAI chat adapter is optional. The core pipeline uses a TextGenerator inte
 
 ## Evaluation and experiments
 
-The evaluation module calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. The fixed example benchmark compares dense, BM25, hybrid, and hybrid-plus-reranking on the same queries and relevance labels.
+The retrieval evaluator calculates Recall@K, MRR, and nDCG@K from query cases with known relevant chunk IDs. Answer evaluation adds citation checks, token-overlap comparison against reference answers, and claim-level assessments supplied by human reviewers. The fixed example benchmark compares dense, BM25, hybrid, and hybrid-plus-reranking on the same queries and relevance labels.
 
 The experiment runner saves aggregate metrics, per-query latency, ranked chunks, and missed relevant chunk IDs as JSON under reports/experiments/. The output directory is ignored by Git.
 
@@ -75,4 +75,4 @@ The experiment runner saves aggregate metrics, per-query latency, ranked chunks,
 
 The indexes are in memory, so their contents disappear when the Python process ends. Dense search checks every stored vector, which is useful as a transparent baseline but will not scale to a large collection.
 
-The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, semantic faithfulness checks and answer-relevance evaluation are not implemented yet.
+The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, an automated semantic faithfulness judge is not implemented yet. The current claim-support score aggregates human- or externally-judged labels; it does not infer support by itself.
