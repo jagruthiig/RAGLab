@@ -91,7 +91,8 @@ categories alongside the ranked chunks:
 - `right_source_wrong_passage`: a relevant source appeared, but no retrieved chunk overlapped a judged evidence span.
 - `relevant_passage_ranked_low`: evidence was retrieved, but its first overlapping chunk was below rank one.
 - `evidence_retrieved_at_rank_1`: a chunk overlapping judged evidence appeared first.
-- `duplicate_source_dominance`: at least two results beyond the first per-source occurrence were redundant source repeats.
+- `repeated_source_dominance`: at least two results beyond the first per-source occurrence came from already-seen sources.
+- `exact_duplicate_chunk_content`: at least two retrieved chunks have identical normalized text.
 
 Each query record includes short notes explaining the observed category.
 Aggregate records include a rate for each category observed in that run.
