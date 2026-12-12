@@ -18,6 +18,8 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
 - Generate evidence-grounded answers with source labels using an optional language-model adapter.
+- Check whether generated citation labels refer to retrieved evidence.
+- Calculate basic citation precision and sentence-level citation coverage.
 
 PDF support, persistent vector storage, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
 
@@ -182,3 +184,8 @@ $env:OPENAI_API_KEY = "your-api-key"
 ~~~
 
 See [docs/generation.md](docs/generation.md) for an example. The core pipeline can be tested with a fake generator and does not require an API key.
+
+
+## Check generated citations
+
+The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim; semantic faithfulness evaluation is still future work. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
