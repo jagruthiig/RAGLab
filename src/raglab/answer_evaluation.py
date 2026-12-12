@@ -250,7 +250,9 @@ def compare_answer_runs(
         for response, case in zip(responses, cases, strict=True):
             if response.question.strip() != case.question.strip():
                 raise ValueError(f"Run '{name}' responses must follow benchmark question order")
-            relevance_scores.append(answer_relevance(response.answer, case.reference_answer))
+            # Citation labels are evaluation metadata, not part of the answer text.
+            answer_text = _CITATION_PATTERN.sub("", response.answer)
+            relevance_scores.append(answer_relevance(answer_text, case.reference_answer))
             citation_scores.append(evaluate_answer(response))
 
         count = len(cases)
