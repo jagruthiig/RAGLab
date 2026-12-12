@@ -4,32 +4,78 @@
       "query": "Which method measures how much of the relevant material appears in the first few search results?",
       "relevant_sources": {
         "retrieval-metrics.md": 3
-      }
+      },
+      "relevant_passages": [
+        {
+          "id": "recall-at-k",
+          "source": "retrieval-metrics.md",
+          "text": "Recall at K measures the fraction of all known relevant chunks that appear within the first K retrieved results.",
+          "grade": 3
+        }
+      ]
     },
     {
       "query": "What is the purpose of inverse document frequency in keyword search?",
       "relevant_sources": {
         "bm25-notes.md": 3
-      }
+      },
+      "relevant_passages": [
+        {
+          "id": "idf-purpose",
+          "source": "bm25-notes.md",
+          "text": "Inverse document frequency gives more weight to terms that appear in fewer documents because rare terms are often more useful for distinguishing relevant material.",
+          "grade": 3
+        }
+      ]
     },
     {
       "query": "Why should dense vector scores and BM25 scores not be added directly?",
       "relevant_sources": {
         "hybrid-search.md": 3,
         "retrieval-metrics.md": 1
-      }
+      },
+      "relevant_passages": [
+        {
+          "id": "score-scale",
+          "source": "hybrid-search.md",
+          "text": "Their raw scores have different scales, so adding them directly is not a sound default.",
+          "grade": 3
+        },
+        {
+          "id": "rrf-solution",
+          "source": "hybrid-search.md",
+          "text": "Reciprocal Rank Fusion combines the rank positions from both result lists instead of comparing their raw scores.",
+          "grade": 2
+        }
+      ]
     },
     {
       "query": "How do vector embeddings represent the meaning of text?",
       "relevant_sources": {
         "dense-vectors.md": 3
-      }
+      },
+      "relevant_passages": [
+        {
+          "id": "embedding-space",
+          "source": "dense-vectors.md",
+          "text": "Text with related meanings can have vectors that are close under a similarity measure such as cosine similarity.",
+          "grade": 3
+        }
+      ]
     },
     {
       "query": "How do we judge whether the first relevant result is near the top?",
       "relevant_sources": {
         "retrieval-metrics.md": 3
-      }
+      },
+      "relevant_passages": [
+        {
+          "id": "mrr-definition",
+          "source": "retrieval-metrics.md",
+          "text": "Mean Reciprocal Rank focuses on the first relevant result: if it appears at rank two, its reciprocal rank is one half.",
+          "grade": 3
+        }
+      ]
     }
   ]
 }
