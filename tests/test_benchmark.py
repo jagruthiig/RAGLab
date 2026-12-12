@@ -4,7 +4,12 @@ import json
 
 import pytest
 
-from raglab.benchmark import compare_retrievers, format_comparison, load_benchmark_cases
+from raglab.benchmark import (
+    compare_retrievers,
+    format_comparison,
+    load_benchmark_cases,
+    load_source_benchmark_cases,
+)
 from raglab.chunking import Chunk
 from raglab.evaluation import EvaluationCase
 from raglab.vector_store import SearchResult
@@ -106,3 +111,24 @@ def test_format_comparison_returns_readable_table() -> None:
 def test_compare_requires_at_least_one_retriever() -> None:
     with pytest.raises(ValueError, match="retrievers"):
         compare_retrievers({}, [], [EvaluationCase("q", {"a": 1})])
+
+
+
+def test_load_source_benchmark_cases_preserves_source_grades(tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text(
+        json.dumps({
+            "cases": [{
+                "query": "find alpha",
+                "relevant_sources": {"alpha.md": 3, "beta.md": 1},
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    cases = load_source_benchmark_cases(path)
+
+    assert cases == [
+        __import__("raglab.evaluation", fromlist=["SourceEvaluationCase"])
+        .SourceEvaluationCase("find alpha", {"alpha.md": 3, "beta.md": 1})
+    ]
