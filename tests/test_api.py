@@ -1,5 +1,7 @@
 """API tests using a fake retriever and generator."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from raglab.api import create_app
@@ -160,3 +162,77 @@ def test_bm25_experiment_endpoint_saves_history(tmp_path):
     history = client.get("/experiments/history")
     assert history.status_code == 200
     assert len(history.json()) == 1
+
+
+
+def test_experiment_detail_returns_saved_record(tmp_path):
+    run_id = "a" * 32
+    run_dir = tmp_path / "runs"
+    run_dir.mkdir()
+    record = {
+        "run_id": run_id,
+        "name": "bm25",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "config": {"strategy": "bm25"},
+        "metrics": {"recall@1": 0.5},
+        "query_results": [{"query": "What is BM25?", "retrieved": []}],
+    }
+    (run_dir / f"{run_id}.json").write_text(json.dumps(record), encoding="utf-8")
+    client = TestClient(create_app(experiment_dir=run_dir))
+
+    response = client.get(f"/experiments/{run_id}")
+
+    assert response.status_code == 200
+    assert response.json() == record
+
+
+def test_experiment_detail_rejects_invalid_and_missing_ids(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+
+    assert client.get("/experiments/../../secrets").status_code in {400, 404}
+    assert client.get(f"/experiments/{'b' * 32}").status_code == 404
+
+
+def test_experiment_compare_reports_metric_and_query_deltas(tmp_path):
+    run_dir = tmp_path / "runs"
+    run_dir.mkdir()
+    first_id, second_id = "1" * 32, "2" * 32
+    first = {
+        "run_id": first_id, "name": "bm25", "config": {"strategy": "bm25"},
+        "metrics": {"recall@1": 0.4, "mean_latency_ms": 10.0},
+        "query_results": [{
+            "query": "What is BM25?", "metrics": {"recall@1": 0.0},
+            "missed_relevant_chunk_ids": ["chunk-a"], "latency_ms": 10.0,
+        }],
+    }
+    second = {
+        "run_id": second_id, "name": "hybrid", "config": {"strategy": "hybrid"},
+        "metrics": {"recall@1": 0.8, "mean_latency_ms": 12.0},
+        "query_results": [{
+            "query": "What is BM25?", "metrics": {"recall@1": 1.0},
+            "missed_relevant_chunk_ids": [], "latency_ms": 12.0,
+        }],
+    }
+    for record in (first, second):
+        (run_dir / f"{record['run_id']}.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+    client = TestClient(create_app(experiment_dir=run_dir))
+
+    response = client.post(
+        "/experiments/compare", json={"run_ids": [first_id, second_id]}
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["metrics"]["recall@1"]["delta"] == 0.4
+    assert payload["metrics"]["mean_latency_ms"]["delta"] == 2.0
+    assert payload["query_comparison"][0]["metric_deltas"]["recall@1"] == 1.0
+    assert payload["query_comparison"][0]["first_missed"] == ["chunk-a"]
+    assert payload["query_comparison"][0]["second_missed"] == []
+
+
+def test_experiment_compare_requires_two_distinct_runs(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+    response = client.post("/experiments/compare", json={"run_ids": ["a" * 32, "a" * 32]})
+    assert response.status_code == 422
