@@ -6,10 +6,10 @@ import json
 import math
 import platform
 import uuid
-from importlib.metadata import PackageNotFoundError, version
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from time import perf_counter
 
