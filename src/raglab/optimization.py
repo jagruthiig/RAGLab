@@ -44,6 +44,8 @@ def run_chunking_ablation(
     if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
         raise ValueError("top_k must be a positive integer")
 
+    effective_rrf_constants = rrf_constants if strategy == "hybrid" else (rrf_constants[0],)
+    effective_candidate_ks = candidate_ks if rerank else (candidate_ks[0],)
     variants: list[tuple[int, int, int, int]] = []
     for size in chunk_sizes:
         for overlap in chunk_overlaps:
@@ -53,10 +55,10 @@ def run_chunking_ablation(
                 or overlap < 0 or overlap >= size
             ):
                 raise ValueError("each overlap must be non-negative and smaller than chunk size")
-            for rrf_k in rrf_constants:
+            for rrf_k in effective_rrf_constants:
                 if not isinstance(rrf_k, int) or isinstance(rrf_k, bool) or rrf_k <= 0:
                     raise ValueError("RRF constants must be positive integers")
-                for candidate_k in candidate_ks:
+                for candidate_k in effective_candidate_ks:
                     if (
                         not isinstance(candidate_k, int) or isinstance(candidate_k, bool)
                         or candidate_k <= 0
