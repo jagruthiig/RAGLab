@@ -230,6 +230,12 @@ def test_experiment_compare_reports_metric_and_query_deltas(tmp_path):
     assert payload["query_comparison"][0]["metric_deltas"]["recall@1"] == 1.0
     assert payload["query_comparison"][0]["first_missed"] == ["chunk-a"]
     assert payload["query_comparison"][0]["second_missed"] == []
+    assert payload["attribution"]["configuration_changes"] == [
+        {"parameter": "strategy", "first": "bm25", "second": "hybrid"}
+    ]
+    assert payload["attribution"]["query_outcomes"][0]["first_missed_count"] == 1
+    assert payload["attribution"]["query_outcomes"][0]["second_missed_count"] == 0
+    assert "not proof" in payload["attribution"]["interpretation_note"]
 
 
 def test_experiment_compare_requires_two_distinct_runs(tmp_path):
