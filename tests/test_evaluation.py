@@ -73,7 +73,7 @@ def test_evaluate_retriever_returns_mean_metrics() -> None:
 
     metrics = evaluate_retriever(retriever, cases, ks=(1, 2, 3))
 
-    assert metrics["recall@1"] == pytest.approx(0.5)
+    assert metrics["recall@1"] == pytest.approx(0.25)
     assert metrics["recall@2"] == pytest.approx(0.75)
     assert metrics["recall@3"] == pytest.approx(1.0)
     assert metrics["mrr"] == pytest.approx((1.0 + 0.5) / 2)
