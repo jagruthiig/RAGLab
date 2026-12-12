@@ -189,3 +189,8 @@ See [docs/generation.md](docs/generation.md) for an example. The core pipeline c
 ## Check generated citations
 
 The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim; semantic faithfulness evaluation is still future work. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+
+
+## Evaluate generated answers
+
+The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, and a claim-level review record that can be filled by human reviewers. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
