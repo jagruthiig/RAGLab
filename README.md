@@ -164,7 +164,7 @@ The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieva
 
 ## Experiment runs
 
-The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
+The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The Streamlit retrieval lab can inspect a saved run, explore individual question rankings, and compare two runs using metric deltas, latency, and missed evidence. These comparisons are descriptive rather than statistical significance tests. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
 
 
 ## Reranking
@@ -198,9 +198,9 @@ The answer-evaluation module includes citation checks, token-overlap precision/r
 
 ## Run the API
 
-The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, and experiment history. See [docs/api.md](docs/api.md). Uploaded indexes are in memory; the API is a local-development interface.
+The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, experiment history, individual run details, and two-run comparisons. See [docs/api.md](docs/api.md). Uploaded indexes are in memory; the API is a local-development interface.
 
 
 ## Streamlit interface
 
-The Streamlit engineering dashboard connects to FastAPI for document uploads, question answering, citation inspection, retrieval configuration, and fixed-benchmark comparisons. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md).
+The Streamlit engineering dashboard connects to FastAPI for document uploads, question answering, citation inspection, retrieval configuration, fixed-benchmark comparisons, per-query failure analysis, and experiment comparison. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md).
