@@ -108,8 +108,12 @@ def create_app(
     app.state.chunk_overlap = chunk_overlap
     app.state.documents = {}
     app.state.chunks = []
-    app.state.retrieval_config = {"strategy": "custom", "top_k": pipeline.top_k if pipeline else 5,
-                                  "rerank": False, "candidate_k": 20}
+    app.state.retrieval_config = {
+        "strategy": "custom",
+        "top_k": pipeline.top_k if pipeline else 5,
+        "rerank": False,
+        "candidate_k": 20,
+    }
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
@@ -140,7 +144,9 @@ def create_app(
         try:
             content.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise HTTPException(status_code=400, detail="File must contain valid UTF-8 text.") from exc
+            raise HTTPException(
+                status_code=400, detail="File must contain valid UTF-8 text."
+            ) from exc
 
         app.state.upload_dir.mkdir(parents=True, exist_ok=True)
         stored_path = app.state.upload_dir / f"{uuid4().hex}{suffix}"
@@ -162,7 +168,9 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         app.state.chunks.extend(chunks)
-        result = UploadResponse(filename=original_name, document_id=document.id, chunks_added=len(chunks))
+        result = UploadResponse(
+            filename=original_name, document_id=document.id, chunks_added=len(chunks)
+        )
         app.state.documents[document.id] = result
         return result
 
@@ -208,7 +216,7 @@ def create_app(
             raise HTTPException(status_code=502, detail="Could not build retrieval index.") from exc
         active.retriever = retriever
         active.top_k = request.top_k
-        app.state.retrieval_config = request.model_dump()
+        app.state.retrieval_config = request.dict()
         return dict(app.state.retrieval_config)
 
     @app.post("/experiments/run")
