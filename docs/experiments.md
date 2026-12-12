@@ -71,3 +71,13 @@ For chunk-size and overlap comparisons, inspect `source_recall@K`,
 chunk-level metrics remain available, but their relevance denominator changes
 with chunking. Source-level evaluation still cannot tell whether the exact
 answer-bearing passage was found; that requires passage-level judgments.
+
+
+## Passage-level metrics
+
+Ablation records also include `passage_recall@K`, `passage_mrr`, and
+`passage_ndcg@K`. These measure whether ranked chunks overlap the explicitly
+annotated evidence spans. They complement source-level metrics: source metrics
+show whether retrieval found the right document, while passage metrics check
+whether it reached the answer-bearing region. Neither metric family proves
+that a generated answer is entailed by the retrieved text.
