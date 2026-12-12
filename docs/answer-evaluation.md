@@ -1,38 +1,65 @@
-# Citation checks and answer evaluation
+# Answer evaluation
 
-RAGLab can now check whether citation labels in a generated answer refer to chunks that were actually supplied to the model.
+RAGLab now has three different kinds of answer checks. They answer different questions, so keep their results separate.
 
-## Validate citation labels
+## 1. Citation structure
 
-```python
-from raglab.answer_evaluation import validate_citations
+`validate_citations` checks whether labels such as [S1] exist in the evidence supplied to the generator. `evaluate_answer` reports citation precision and sentence-level citation coverage. These are formatting/traceability checks, not proof that a claim is correct.
 
-check = validate_citations(response.answer, response.citations)
+## 2. Reference-answer relevance baseline
 
-print(check.is_valid)
-print(check.valid_labels)
-print(check.invalid_labels)
+The answer benchmark stores a question and a human-written reference answer:
+
+```json
+{
+  "question": "What does BM25 use?",
+  "reference_answer": "BM25 uses term frequency and inverse document frequency."
+}
 ```
 
-For example, if the pipeline supplied S1 and S2 but the model writes [S4], the validator reports S4 as an invalid label. It does not silently map the invented label to a source.
-
-## Basic answer metrics
+Load the dataset and compare a generated answer:
 
 ```python
-from raglab.answer_evaluation import evaluate_answer
+from raglab.answer_evaluation import answer_relevance, load_answer_cases
 
-metrics = evaluate_answer(response)
-print(metrics.citation_coverage)
-print(metrics.citation_precision)
+cases = load_answer_cases("data/benchmark/answer_cases.json")
+score = answer_relevance(response.answer, cases[0].reference_answer)
+print(score.precision, score.recall, score.f1)
 ```
 
-- **Citation precision**: fraction of distinct citation labels in the answer that exist in the supplied evidence.
-- **Citation coverage**: fraction of answer sentences containing at least one recognised citation label.
+This is token-overlap F1, included as a simple reproducible baseline. It can penalise valid paraphrases and reward answers that repeat words without being correct. It is not a semantic answer-relevance judge.
 
-These are structural checks, not semantic quality scores. A valid [S1] label only proves that S1 was supplied to the model. It does not prove that S1 supports the sentence next to it. Likewise, a sentence can be correctly supported even if the model forgot to cite it.
+## 3. Claim-level grounding review
 
-## What this does not measure
+A claim assessment records whether a claim is supported and which retrieved chunk IDs support it:
 
-This version does not calculate faithfulness, entailment, factual correctness, or answer relevance. Those require checking the meaning of answer claims against source passages, usually with a human-labelled dataset or a separately evaluated model-based judge. Treating citation presence as proof of faithfulness would give misleading results.
+```python
+from raglab.answer_evaluation import ClaimAssessment, evaluate_claim_support
 
-The next useful step is to create labelled answer-evaluation examples and compare automated judgements with human assessments.
+review = evaluate_claim_support(
+    response,
+    [
+        ClaimAssessment(
+            claim="BM25 uses term frequency.",
+            is_supported=True,
+            evidence_chunk_ids=("chunk-id-from-response",),
+        ),
+        ClaimAssessment(
+            claim="BM25 uses neural embeddings.",
+            is_supported=False,
+        ),
+    ],
+)
+print(review.faithfulness)
+print(review.unsupported_claims)
+```
+
+The current function aggregates supplied assessments and checks that evidence IDs belong to the response. It does not independently determine whether a claim is entailed by a passage. Assessments should come from human review until a model-based judge has been validated against human labels.
+
+## Comparing configurations fairly
+
+Use the same question set and reference answers for every configuration. Keep model names, prompt version, retrieval settings and generation settings with each run. Compare per-question results as well as averages; a single mean can hide queries where a configuration fails.
+
+## Limits and next steps
+
+The current benchmark uses a small set of hand-written examples. Token F1 is a lexical baseline, and claim support is human-labelled. There is no automatic semantic faithfulness judge yet. A credible judge needs a labelled validation set, agreement analysis against human reviewers, and explicit treatment of uncertain or conflicting evidence.
