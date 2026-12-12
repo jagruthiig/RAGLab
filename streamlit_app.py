@@ -237,10 +237,19 @@ try:
                             st.dataframe(
                                 metric_rows, use_container_width=True, hide_index=True
                             )
+                            metric_names = [row["Metric"] for row in metric_rows]
+                            chart_metric = st.selectbox(
+                                "Metric to plot", metric_names, key="comparison_metric"
+                            )
+                            chart_values = comparison["metrics"][chart_metric]
                             st.bar_chart(
-                                [{"Metric": row["Metric"], "Change": row["delta"]}
-                                 for row in metric_rows],
-                                x="Metric", y="Change",
+                                [
+                                    {"Run": comparison["first"]["name"],
+                                     "Value": chart_values["first"]},
+                                    {"Run": comparison["second"]["name"],
+                                     "Value": chart_values["second"]},
+                                ],
+                                x="Run", y="Value",
                             )
                         st.write("Per-question differences")
                         st.dataframe(
