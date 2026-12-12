@@ -52,6 +52,7 @@ uvicorn serve:app --reload
 | POST | `/experiments/compare` | Compare two saved runs, including metric deltas and missed chunks |
 | POST | `/experiments/ablation` | Run a bounded chunking, RRF, and reranking parameter sweep |
 | POST | `/experiments/recommend` | Rank saved runs by a selected quality metric and latency |
+| POST | `/experiments/repeat` | Repeat one configuration with warm-ups and latency/metric distributions |
 
 Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
@@ -157,3 +158,26 @@ the fastest eligible run, and the Pareto frontier. It does not collapse quality
 and speed into a weighted score. Runs should use the same benchmark and
 compatible evaluation settings; mixed strategies or models need controlled
 follow-up comparisons.
+
+
+## Repeat a configuration
+
+`POST /experiments/repeat` runs one retrieval strategy repeatedly against the
+fixed benchmark. For example:
+
+```json
+{
+  "strategy": "bm25",
+  "top_k": 5,
+  "repetitions": 5,
+  "warmup_runs": 1,
+  "seed": 42
+}
+```
+
+The response includes the IDs of individually saved runs, a shared run-group
+ID, runtime metadata, and mean, population standard deviation, median, and
+nearest-rank p95 for each shared metric. Query latency is summarized across
+all measured queries. Repetitions are limited to 10 and warm-up passes to 3.
+The seed is recorded, not globally applied; it does not guarantee deterministic
+execution across models or hardware.
