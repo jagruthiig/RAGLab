@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import math
 import platform
-import sys
 import uuid
 from importlib.metadata import PackageNotFoundError, version
 from collections.abc import Mapping, Sequence
