@@ -11,7 +11,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
-from raglab.evaluation import EvaluationCase, ndcg_at_k, reciprocal_rank, recall_at_k
+from raglab.evaluation import (
+    EvaluationCase,
+    PassageEvaluationCase,
+    SourceEvaluationCase,
+    ndcg_at_k,
+    reciprocal_rank,
+    recall_at_k,
+)
 from raglab.vector_store import SearchResult
 
 
@@ -26,6 +33,8 @@ class QueryResult:
     found_relevant_chunk_ids: tuple[str, ...]
     missed_relevant_chunk_ids: tuple[str, ...]
     metrics: Mapping[str, float]
+    failure_categories: tuple[str, ...] = ()
+    diagnostic_notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +113,8 @@ def run_experiment(
                 "source": result.chunk.metadata.get("source", ""),
                 "score": float(result.score),
                 "text": result.chunk.text,
+                "start_char": result.chunk.start_char,
+                "end_char": result.chunk.end_char,
             }
             for rank, result in enumerate(results, start=1)
         )
@@ -158,3 +169,103 @@ def load_experiment_history(directory: str | Path) -> list[dict[str, object]]:
         if path.is_file()
     ]
     return sorted(records, key=lambda record: record.get("created_at", ""))
+
+
+
+def diagnose_experiment(
+    result: ExperimentResult,
+    source_cases: Sequence[SourceEvaluationCase],
+    passage_cases: Sequence[PassageEvaluationCase],
+) -> ExperimentResult:
+    """Attach interpretable per-query failure categories to an experiment.
+
+    The diagnostic rules are deterministic heuristics based on benchmark
+    labels and the ranked chunks. They describe observed retrieval behavior;
+    they do not infer the retriever's internal cause.
+    """
+    source_by_query = {case.query: case for case in source_cases}
+    passage_by_query = {case.query: case for case in passage_cases}
+    diagnosed: list[QueryResult] = []
+
+    for query_result in result.query_results:
+        source_case = source_by_query.get(query_result.query)
+        passage_case = passage_by_query.get(query_result.query)
+        retrieved = query_result.retrieved
+        retrieved_sources = [
+            str(item.get("source", "")) for item in retrieved
+            if item.get("source")
+        ]
+        relevant_sources = (
+            {source for source, grade in source_case.relevance.items() if grade > 0}
+            if source_case else set()
+        )
+        first_relevant_source_rank = next(
+            (
+                rank for rank, item in enumerate(retrieved, start=1)
+                if item.get("source") in relevant_sources
+            ),
+            None,
+        )
+
+        first_passage_rank: int | None = None
+        matched_passages: list[str] = []
+        if passage_case:
+            for rank, item in enumerate(retrieved, start=1):
+                source = str(item.get("source", ""))
+                start = item.get("start_char")
+                end = item.get("end_char")
+                if not isinstance(start, int) or not isinstance(end, int):
+                    continue
+                for passage in passage_case.passages:
+                    if (
+                        passage.grade > 0
+                        and passage.source == source
+                        and start < passage.end_char
+                        and end > passage.start_char
+                    ):
+                        if passage.id not in matched_passages:
+                            matched_passages.append(passage.id)
+                            if first_passage_rank is None:
+                                first_passage_rank = rank
+
+        categories: list[str] = []
+        notes: list[str] = []
+        if first_relevant_source_rank is None:
+            categories.append("relevant_source_not_retrieved")
+            notes.append("No retrieved chunk came from a source judged relevant.")
+        elif first_passage_rank is None:
+            categories.append("right_source_wrong_passage")
+            notes.append(
+                "A relevant source was retrieved, but no retrieved chunk overlapped "
+                "a judged evidence passage."
+            )
+        elif first_passage_rank > 1:
+            categories.append("relevant_passage_ranked_low")
+            notes.append(
+                f"The first chunk overlapping judged evidence appeared at rank "
+                f"{first_passage_rank}, not rank 1."
+            )
+        else:
+            categories.append("evidence_retrieved_at_rank_1")
+            notes.append("A chunk overlapping judged evidence appeared at rank 1.")
+
+        unique_sources = len(set(retrieved_sources))
+        if (
+            len(retrieved_sources) >= 3
+            and unique_sources < len(retrieved_sources) / 2
+        ):
+            categories.append("duplicate_source_dominance")
+            notes.append(
+                f"{len(retrieved_sources)} retrieved chunks came from only "
+                f"{unique_sources} unique sources."
+            )
+
+        diagnosed.append(
+            replace(
+                query_result,
+                failure_categories=tuple(categories),
+                diagnostic_notes=tuple(notes),
+            )
+        )
+
+    return replace(result, query_results=tuple(diagnosed))
