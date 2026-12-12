@@ -41,6 +41,9 @@ def test_chunking_ablation_runs_and_saves_each_configuration(tmp_path):
     assert len(results) == 2
     assert results[0].config["chunk_size"] == 80
     assert results[1].config["chunk_size"] == 120
+    assert "source_recall@1" in results[0].metrics
+    assert "source_ndcg@3" in results[0].metrics
+    assert "source_mrr" in results[0].metrics
     # Relevance IDs must be rebuilt because chunk IDs change with chunk settings.
     assert len(results[0].query_results[0].relevant_chunk_ids) > len(
         results[1].query_results[0].relevant_chunk_ids
