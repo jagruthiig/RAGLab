@@ -50,3 +50,18 @@ Ablation records include both metric families. Prefer `source_recall@K`,
 These metrics evaluate whether the right document was found, not whether the
 exact answer-bearing passage was retrieved. Passage-level relevance labels are
 the next step for that finer question.
+
+
+## Passage-level judgments
+
+Each benchmark case now also contains `relevant_passages`. A passage
+annotation has an ID, source path, exact text, and relevance grade. The loader
+finds that exact text in the normalized source document and records its
+character offsets. Missing or repeated passage text is rejected so the
+annotation cannot silently point at the wrong location.
+
+Ablation runs include passage-level Recall@K, MRR, and nDCG in addition to
+chunk- and source-level metrics. A retrieved chunk counts for a passage when
+its character range overlaps the judged evidence span. This tests whether
+retrieval reaches the answer-bearing region, but does not prove semantic
+entailment or that the full passage is present in the chunk.
