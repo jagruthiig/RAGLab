@@ -8,6 +8,7 @@ The Streamlit app is a client for FastAPI. Its four tabs provide:
 - Configure retrieval and run the fixed benchmark.
 - Inspect an individual run's configuration, aggregate metrics, query-level ranking, latency, and missed relevant chunks.
 - Compare two runs side by side, including aggregate metric deltas and per-query differences.
+- Run a controlled ablation matrix over chunk size, overlap, hybrid RRF constants, and reranker candidate-pool sizes.
 
 ## Install
 
@@ -49,3 +50,17 @@ The experiment panel compares selected methods on the fixed benchmark. It report
 ## Current boundaries
 
 This is a local engineering prototype. Uploaded documents and retrieval indexes are in memory and disappear when the API restarts. Experiment JSON records persist on the local filesystem. Dense retrieval and reranking download models on first use. The API has no authentication or rate limiting and should not be exposed publicly.
+
+
+## Ablation studies
+
+In the Retrieval Lab, select a retrieval method, chunk sizes, overlaps, and
+evaluation cutoff. For hybrid retrieval, choose RRF constants. If reranking is
+enabled, choose candidate-pool sizes. Run the matrix to create a saved
+experiment for each configuration. The API limits one matrix to 40 runs.
+
+The benchmark's relevance labels currently refer to source files rather than
+individual passages. If chunking splits a relevant source into several chunks,
+all of those chunks are marked relevant. The dashboard displays this caveat
+with each result; do not treat chunking comparisons as conclusive until
+passage-level relevance judgments are available.
