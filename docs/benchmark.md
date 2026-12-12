@@ -2,7 +2,7 @@
 
 The benchmark under data/benchmark/ is a small, fixed example corpus. It contains short Markdown documents and queries with relevance grades assigned to source files. The labels are part of the dataset, not generated from any retriever's output.
 
-The runner loads the documents, chunks each file into one chunk (the benchmark files are deliberately short), maps relevant source paths to chunk IDs, and evaluates dense, BM25, hybrid, and hybrid-plus-reranking retrieval using the same cases.
+The runner loads the documents, chunks each file into one chunk for the original baseline, maps relevant source paths to chunk IDs for chunk-level metrics, and also preserves source labels for source-level metrics. It evaluates dense, BM25, hybrid, and hybrid-plus-reranking retrieval using the same cases.
 
 ## Run it
 
@@ -31,3 +31,22 @@ Do not assume hybrid must win. A small benchmark is useful for checking the pipe
 ## Current scope
 
 The runner now saves local experiment records with configuration, aggregate metrics, per-query latency, ranked chunks, and missed relevant chunk IDs. It is still a lightweight tracker: it does not automatically capture every package version or hardware detail, split datasets, or provide statistical confidence intervals. See docs/experiments.md.
+
+
+## Chunk-level and source-level labels
+
+The benchmark's ground truth currently identifies relevant source files. The
+loader supports two views of those labels:
+
+- Chunk-level: every chunk created from a relevant source is marked relevant.
+  This is useful for exact chunk retrieval diagnostics but its denominator
+  changes when chunk size or overlap changes.
+- Source-level: retrieved chunks are collapsed to unique source paths, with
+  each source counted once at its first retrieved position. The denominator
+  is stable across chunking configurations.
+
+Ablation records include both metric families. Prefer `source_recall@K`,
+`source_mrr`, and `source_ndcg@K` for comparing chunking configurations.
+These metrics evaluate whether the right document was found, not whether the
+exact answer-bearing passage was retrieved. Passage-level relevance labels are
+the next step for that finer question.
