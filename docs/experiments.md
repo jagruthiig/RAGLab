@@ -31,3 +31,29 @@ Latency is measured around each call to `retrieve()`. The first call may include
 ## Current limits
 
 The runner records the configuration supplied by the script; it does not automatically capture every library version or hardware detail. It still does not provide statistical significance tests, repeated-run distributions, experiment filtering, or database-backed history. The dashboard chart is a descriptive view of two runs, not a statistical conclusion.
+
+
+## Controlled ablation studies
+
+The `raglab.optimization.run_chunking_ablation` function and
+`POST /experiments/ablation` endpoint create a bounded matrix of configurations.
+They can vary chunk size and overlap, hybrid RRF constants, and reranker
+candidate-pool sizes. Each configuration is stored using the same experiment
+record format, which means the existing inspection and comparison features
+work without a second results format.
+
+Keep one variable fixed while changing another when you want to isolate its
+effect. A full Cartesian matrix is useful for exploration but can make it
+harder to attribute a result to one parameter. The API caps a matrix at 40
+configurations.
+
+### Important benchmark caveat
+
+The current benchmark relevance annotations identify source files. The loader
+maps every chunk from a relevant source to a relevant chunk ID. If a source is
+split into multiple chunks, this treats all of those chunks as relevant, even
+when only one passage may answer the query. This can bias Recall and nDCG
+against smaller chunks and makes chunking ablations preliminary. The next
+evaluation improvement should add passage-level relevance labels or a
+source-level metric that counts a source as retrieved when any of its chunks
+appears in the ranking.
