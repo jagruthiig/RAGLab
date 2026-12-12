@@ -14,10 +14,11 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Retrieve relevant chunks with dense vector search and cosine similarity.
 - Retrieve matching terms with BM25 keyword search.
 - Combine dense and BM25 rankings with reciprocal rank fusion (RRF).
+- Rerank retrieved candidates with an optional Sentence Transformers cross-encoder.
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
 
-PDF support, persistent vector storage, reranking, answer generation, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
+PDF support, persistent vector storage, answer generation, and a dashboard are not implemented yet. Experiment runs can now be saved locally with per-query retrieval diagnostics.
 
 ## How the current code fits together
 
@@ -161,3 +162,8 @@ The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieva
 ## Experiment runs
 
 The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
+
+
+## Reranking
+
+The optional cross-encoder reranker takes the candidate list from a first-stage retriever, scores each query-and-chunk pair, and returns a new ranking. See [docs/reranking.md](docs/reranking.md) for the two-stage retrieval explanation and usage example. Reranking adds inference cost and cannot recover relevant chunks missing from the candidate pool.
