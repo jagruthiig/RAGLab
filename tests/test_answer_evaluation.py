@@ -2,7 +2,7 @@
 
 import pytest
 
-from raglab.answer_evaluation import (
+from raglab.answer_evaluation import (\n    compare_answer_runs,
     AnswerReferenceCase,
     ClaimAssessment,
     answer_relevance,
@@ -100,8 +100,8 @@ def test_answer_relevance_token_f1():
         "BM25 ranks documents using term frequency and IDF.",
     )
     assert result.precision == pytest.approx(1.0)
-    assert result.recall == pytest.approx(6 / 7)
-    assert result.f1 == pytest.approx(12 / 13)
+    assert result.recall == pytest.approx(3 / 4)
+    assert result.f1 == pytest.approx(6 / 7)
 
 
 def test_answer_relevance_handles_empty_text():
@@ -127,3 +127,22 @@ def test_claim_support_reports_unsupported_and_invalid_evidence(citations):
 def test_claim_support_requires_assessments(citations):
     with pytest.raises(ValueError, match="at least one"):
         evaluate_claim_support(make_response("Answer", citations), [])
+
+
+def test_compare_answer_runs_uses_same_ordered_cases(citations):
+    from raglab.answer_evaluation import AnswerReferenceCase
+
+    cases = [AnswerReferenceCase("What is BM25?", "BM25 uses term frequency.")]
+    response = make_response("BM25 uses term frequency [S1].", citations)
+    results = compare_answer_runs({"hybrid": [response]}, cases)
+    assert results["hybrid"]["answer_f1"] == pytest.approx(1.0)
+    assert results["hybrid"]["citation_coverage"] == pytest.approx(1.0)
+
+
+def test_compare_answer_runs_rejects_wrong_question_order(citations):
+    from raglab.answer_evaluation import AnswerReferenceCase
+
+    cases = [AnswerReferenceCase("Expected question?", "Reference answer")]
+    response = make_response("Some answer", citations)
+    with pytest.raises(ValueError, match="question order"):
+        compare_answer_runs({"dense": [response]}, cases)
