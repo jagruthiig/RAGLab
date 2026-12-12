@@ -83,7 +83,10 @@ def ndcg_at_k(
         raise ValueError("k must be greater than 0")
     if not relevance or not any(grade > 0 for grade in relevance.values()):
         raise ValueError("relevance must contain a positive relevance grade")
-    if any(not isinstance(grade, int) or grade < 0 for grade in relevance.values()):
+    if any(
+        not isinstance(grade, int) or isinstance(grade, bool) or grade < 0
+        for grade in relevance.values()
+    ):
         raise ValueError("relevance grades must be non-negative integers")
 
     retrieved = _unique_in_order(retrieved_ids)[:k]
