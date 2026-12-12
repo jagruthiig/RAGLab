@@ -174,7 +174,7 @@ The optional cross-encoder reranker takes the candidate list from a first-stage 
 
 ## Ask questions over your documents
 
-The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. Inline citation labels are requested from the model; they are not yet automatically validated.
+The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. Inline citation labels are checked against the retrieved evidence, with structural metrics available.
 
 To use the OpenAI adapter, install its optional dependency and set `OPENAI_API_KEY` in your environment:
 
@@ -188,7 +188,7 @@ See [docs/generation.md](docs/generation.md) for an example. The core pipeline c
 
 ## Check generated citations
 
-The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim; semantic faithfulness evaluation is still future work. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim. See [docs/answer-evaluation.md](docs/answer-evaluation.md) for reference-answer comparisons and human-labelled claim review. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
 
 
 ## Evaluate generated answers
