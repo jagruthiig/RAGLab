@@ -68,7 +68,9 @@ def test_different_chunk_settings_change_chunk_ids() -> None:
     non_overlapping = chunk_document(make_document(), chunk_size=4)
     overlapping = chunk_document(make_document(), chunk_size=4, chunk_overlap=1)
 
-    assert [chunk.id for chunk in non_overlapping] != [\n        chunk.id for chunk in overlapping\n    ]
+    assert [chunk.id for chunk in non_overlapping] != [
+        chunk.id for chunk in overlapping
+    ]
 
 
 @pytest.mark.parametrize(
