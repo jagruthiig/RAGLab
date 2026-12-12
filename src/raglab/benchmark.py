@@ -7,7 +7,11 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from raglab.chunking import Chunk
-from raglab.evaluation import EvaluationCase, evaluate_retriever
+from raglab.evaluation import (
+    EvaluationCase,
+    SourceEvaluationCase,
+    evaluate_retriever,
+)
 
 
 def load_benchmark_cases(
@@ -101,3 +105,29 @@ def format_comparison(results: Mapping[str, Mapping[str, float]]) -> str:
         for name, metrics in results.items()
     ]
     return "\n".join([header, separator, *rows])
+
+
+
+def load_source_benchmark_cases(
+    path: str | Path,
+) -> list[SourceEvaluationCase]:
+    """Load query relevance judgments without expanding sources into chunks."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError("Benchmark file must contain a 'cases' list")
+
+    cases: list[SourceEvaluationCase] = []
+    for item in data["cases"]:
+        if not isinstance(item, dict):
+            raise ValueError("Each benchmark case must be an object")
+        query = item.get("query")
+        relevance = item.get("relevant_sources")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Each case needs a non-empty query")
+        if not isinstance(relevance, dict) or not relevance:
+            raise ValueError("Each case needs a non-empty relevant_sources mapping")
+        cases.append(SourceEvaluationCase(query=query, relevance=relevance))
+
+    if not cases:
+        raise ValueError("Benchmark file contains no cases")
+    return cases
