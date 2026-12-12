@@ -1,4 +1,4 @@
-"""Run and save dense, BM25, and hybrid retrieval experiments."""
+"""Run and save dense, BM25, hybrid, and reranked retrieval experiments."""
 
 from pathlib import Path
 
@@ -9,6 +9,7 @@ from raglab.documents import load_directory
 from raglab.embedding import SentenceTransformerEmbedder
 from raglab.experiments import run_experiment, save_experiment
 from raglab.hybrid import HybridRetriever
+from raglab.reranking import CrossEncoderReranker, RerankedRetriever
 from raglab.retrieval import DenseRetriever
 
 
@@ -17,6 +18,7 @@ DATA_DIR = ROOT / "data" / "benchmark" / "documents"
 CASES_FILE = ROOT / "data" / "benchmark" / "cases.json"
 OUTPUT_DIR = ROOT / "reports" / "experiments"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 
 def main() -> None:
@@ -29,10 +31,17 @@ def main() -> None:
     cases = load_benchmark_cases(CASES_FILE, chunks)
 
     embedder = SentenceTransformerEmbedder(model_name=EMBEDDING_MODEL)
+    hybrid = HybridRetriever(DenseRetriever(embedder), BM25Retriever())
+    reranked_hybrid = RerankedRetriever(
+        hybrid,
+        CrossEncoderReranker(model_name=RERANKER_MODEL),
+        candidate_k=20,
+    )
     retrievers = {
         "dense": DenseRetriever(embedder),
         "bm25": BM25Retriever(),
         "hybrid": HybridRetriever(DenseRetriever(embedder), BM25Retriever()),
+        "hybrid_reranked": reranked_hybrid,
     }
 
     print(f"Benchmark: {len(documents)} documents, {len(cases)} queries")
@@ -48,7 +57,11 @@ def main() -> None:
                 "corpus_chunks": len(chunks),
                 "queries": len(cases),
                 "top_k": 5,
-                "embedding_model": EMBEDDING_MODEL if name in {"dense", "hybrid"} else None,
+                "candidate_k": 20 if name == "hybrid_reranked" else None,
+                "embedding_model": EMBEDDING_MODEL if name in {
+                    "dense", "hybrid", "hybrid_reranked"
+                } else None,
+                "reranker_model": RERANKER_MODEL if name == "hybrid_reranked" else None,
             },
         )
         saved_path = save_experiment(result, OUTPUT_DIR)
