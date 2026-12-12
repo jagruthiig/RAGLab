@@ -40,6 +40,48 @@ class SourceEvaluationCase:
             raise ValueError("source relevance must include at least one positive value")
 
 
+
+
+@dataclass(frozen=True, slots=True)
+class PassageJudgment:
+    """A judged evidence span in a source document."""
+
+    id: str
+    source: str
+    start_char: int
+    end_char: int
+    grade: int
+
+    def __post_init__(self) -> None:
+        if not self.id.strip() or not self.source.strip():
+            raise ValueError("passage id and source must be non-empty")
+        if self.start_char < 0 or self.end_char <= self.start_char:
+            raise ValueError("passage offsets must satisfy 0 <= start_char < end_char")
+        if (
+            not isinstance(self.grade, int) or isinstance(self.grade, bool)
+            or self.grade < 0
+        ):
+            raise ValueError("passage grade must be a non-negative integer")
+
+
+@dataclass(frozen=True, slots=True)
+class PassageEvaluationCase:
+    """A query and its explicitly judged answer-bearing evidence spans."""
+
+    query: str
+    passages: tuple[PassageJudgment, ...]
+
+    def __post_init__(self) -> None:
+        if not self.query.strip():
+            raise ValueError("query must be a non-empty string")
+        if not self.passages:
+            raise ValueError("passages must contain at least one judgment")
+        if len({passage.id for passage in self.passages}) != len(self.passages):
+            raise ValueError("passage IDs must be unique within a case")
+        if not any(passage.grade > 0 for passage in self.passages):
+            raise ValueError("passages must include at least one positive grade")
+
+
 @dataclass(frozen=True, slots=True)
 class EvaluationCase:
     """A query and the relevance grades assigned to its expected chunks."""
@@ -217,5 +259,72 @@ def evaluate_retriever_by_source(
                 ranked_sources, case.relevance, k
             )
         totals["source_mrr"] += reciprocal_rank(ranked_sources, relevant_sources)
+
+    return {name: value / len(cases) for name, value in totals.items()}
+
+
+
+def evaluate_retriever_by_passage(
+    retriever: Retriever,
+    cases: Sequence[PassageEvaluationCase],
+    *,
+    ks: Sequence[int] = (1, 3, 5),
+    candidate_k: int | None = None,
+) -> dict[str, float]:
+    """Evaluate whether retrieved chunks overlap explicitly judged evidence spans.
+
+    A passage is counted once, at the rank of its first overlapping chunk.
+    Offsets are relative to the normalized source text used during ingestion.
+    """
+    if not cases:
+        raise ValueError("cases must contain at least one passage evaluation case")
+    if not ks or any(
+        not isinstance(k, int) or isinstance(k, bool) or k <= 0 for k in ks
+    ) or len(set(ks)) != len(ks):
+        raise ValueError("ks must contain unique positive integers")
+
+    ordered_ks = tuple(sorted(ks))
+    max_k = ordered_ks[-1]
+    retrieval_k = max_k if candidate_k is None else candidate_k
+    if (
+        not isinstance(retrieval_k, int) or isinstance(retrieval_k, bool)
+        or retrieval_k < max_k
+    ):
+        raise ValueError("candidate_k must be an integer at least as large as max K")
+
+    totals = {f"passage_recall@{k}": 0.0 for k in ordered_ks}
+    totals.update({f"passage_ndcg@{k}": 0.0 for k in ordered_ks})
+    totals["passage_mrr"] = 0.0
+
+    for case in cases:
+        results = retriever.retrieve(case.query, top_k=retrieval_k)
+        passage_grades = {passage.id: passage.grade for passage in case.passages}
+        ranked_passages: list[str] = []
+        for result in results:
+            source = result.chunk.metadata.get("source", "")
+            chunk_start = result.chunk.start_char
+            chunk_end = result.chunk.end_char
+            for passage in case.passages:
+                if (
+                    passage.source == source
+                    and chunk_start < passage.end_char
+                    and chunk_end > passage.start_char
+                    and passage.id not in ranked_passages
+                ):
+                    ranked_passages.append(passage.id)
+
+        relevant_passages = {
+            passage_id for passage_id, grade in passage_grades.items() if grade > 0
+        }
+        for k in ordered_ks:
+            totals[f"passage_recall@{k}"] += recall_at_k(
+                ranked_passages, relevant_passages, k
+            )
+            totals[f"passage_ndcg@{k}"] += ndcg_at_k(
+                ranked_passages, passage_grades, k
+            )
+        totals["passage_mrr"] += reciprocal_rank(
+            ranked_passages, relevant_passages
+        )
 
     return {name: value / len(cases) for name, value in totals.items()}
