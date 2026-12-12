@@ -57,3 +57,17 @@ against smaller chunks and makes chunking ablations preliminary. The next
 evaluation improvement should add passage-level relevance labels or a
 source-level metric that counts a source as retrieved when any of its chunks
 appears in the ranking.
+
+
+## Source-level metrics in ablation runs
+
+Ablation runs now save both chunk-level and source-level metric families.
+Source-level metrics collapse the ranked chunk list to unique source paths
+before calculating Recall@K, MRR, and nDCG. This prevents a source split into
+many chunks from receiving extra weight in the source-level denominator.
+
+For chunk-size and overlap comparisons, inspect `source_recall@K`,
+`source_ndcg@K`, and `source_mrr` alongside latency. The original
+chunk-level metrics remain available, but their relevance denominator changes
+with chunking. Source-level evaluation still cannot tell whether the exact
+answer-bearing passage was found; that requires passage-level judgments.
