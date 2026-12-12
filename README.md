@@ -11,10 +11,10 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Give each document a repeatable ID and store its source path.
 - Split documents into character-based chunks with optional overlap.
 - Create local text embeddings using Sentence Transformers (optional dependency).
-- Search an in-memory vector index using cosine similarity.
+- Retrieve relevant chunks with dense vector search and cosine similarity.
 - Keep each result linked to its original document and source.
 
-PDF support, persistent vector storage, and answer generation are not implemented yet.
+PDF support, keyword search, persistent vector storage, and answer generation are not implemented yet.
 
 ## How the current code fits together
 
@@ -37,13 +37,13 @@ Text / Markdown files
       Embed
         |
         v
-   VectorIndex
+   DenseRetriever
         |
         v
  Similar chunks for a query
 ~~~
 
-The index currently lives in memory and checks every stored vector. It is a simple baseline, not a solution for a very large collection.
+The retriever uses the same embedding model for document chunks and questions. The index currently lives in memory and checks every stored vector. It is a simple baseline, not a solution for a very large collection.
 
 ## Run it locally
 
@@ -56,7 +56,7 @@ cd RAGLab
 python -m venv .venv
 
 # Windows PowerShell
-.venv\Scripts\Activate.ps1
+.venv\\Scripts\\Activate.ps1
 
 # macOS / Linux
 source .venv/bin/activate
@@ -76,10 +76,10 @@ pip install -e ".[dev,embeddings]"
 Put a .txt or .md file inside data/raw/, then run:
 
 ~~~python
-from raglab.documents import load_directory
 from raglab.chunking import chunk_document
+from raglab.documents import load_directory
 from raglab.embedding import SentenceTransformerEmbedder
-from raglab.vector_store import VectorIndex
+from raglab.retrieval import DenseRetriever
 
 documents = load_directory("data/raw")
 chunks = [
@@ -88,16 +88,10 @@ chunks = [
     for chunk in chunk_document(document)
 ]
 
-embedder = SentenceTransformerEmbedder()
-vectors = embedder.embed([chunk.text for chunk in chunks])
+retriever = DenseRetriever(SentenceTransformerEmbedder())
+retriever.add_chunks(chunks)
 
-index = VectorIndex()
-index.add(chunks, vectors)
-
-question = "What does the document explain?"
-query_vector = embedder.embed([question])[0]
-
-for result in index.search(query_vector, top_k=3):
+for result in retriever.retrieve("What does the document explain?", top_k=3):
     print(result.score, result.chunk.metadata["source"])
     print(result.chunk.text)
 ~~~
