@@ -43,6 +43,16 @@ class ExperimentCompareRequest(BaseModel):
     run_ids: list[str] = Field(min_length=2, max_length=2)
 
 
+class AblationRequest(BaseModel):
+    strategy: Literal["bm25", "dense", "hybrid"] = "bm25"
+    chunk_sizes: list[int] = Field(default_factory=lambda: [250, 500, 1000], min_length=1)
+    chunk_overlaps: list[int] = Field(default_factory=lambda: [0, 50], min_length=1)
+    top_k: int = Field(default=5, ge=1, le=100)
+    rrf_constants: list[int] = Field(default_factory=lambda: [20, 60, 100], min_length=1)
+    rerank: bool = False
+    candidate_ks: list[int] = Field(default_factory=lambda: [10, 20, 40], min_length=1)
+
+
 class CitationOutput(BaseModel):
     label: str
     chunk_id: str
@@ -267,6 +277,51 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Benchmark execution failed.") from exc
 
+
+
+    @app.post("/experiments/ablation")
+    def run_ablation(request: AblationRequest) -> dict[str, object]:
+        """Run a bounded chunking/RRF/reranking parameter sweep on the fixed benchmark."""
+        from raglab.optimization import run_chunking_ablation
+
+        data_dir = ROOT / "data" / "benchmark" / "documents"
+        cases_path = ROOT / "data" / "benchmark" / "cases.json"
+        if not data_dir.exists() or not cases_path.exists():
+            raise HTTPException(status_code=500, detail="Benchmark dataset is missing.")
+        try:
+            documents = load_directory(data_dir)
+            results = run_chunking_ablation(
+                documents,
+                cases_path,
+                app.state.experiment_dir,
+                chunk_sizes=request.chunk_sizes,
+                chunk_overlaps=request.chunk_overlaps,
+                strategy=request.strategy,
+                top_k=request.top_k,
+                rrf_constants=request.rrf_constants,
+                rerank=request.rerank,
+                candidate_ks=request.candidate_ks,
+            )
+            return {
+                "configurations_run": len(results),
+                "results": [
+                    {"run_id": item.run_id, "name": item.name, "metrics": dict(item.metrics),
+                     "config": dict(item.config)}
+                    for item in results
+                ],
+                "ground_truth_note": (
+                    "Benchmark relevance is labelled by source file. When chunking splits a "
+                    "source into multiple chunks, all chunks from that source are treated as "
+                    "relevant. Interpret chunk-size comparisons as preliminary until chunk-level "
+                    "relevance labels are added."
+                ),
+            }
+        except ImportError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Ablation execution failed.") from exc
 
     @app.get("/experiments/history")
     def experiment_history() -> list[dict[str, object]]:
