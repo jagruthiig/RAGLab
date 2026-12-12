@@ -8,18 +8,14 @@ import streamlit as st
 
 st.set_page_config(page_title="RAGLab", page_icon="🔎", layout="wide")
 st.title("RAGLab")
-st.caption("A small interface for testing document retrieval and grounded answers.")
+st.caption("Explore retrieval methods, inspect evidence, and compare benchmark runs.")
 
 with st.sidebar:
     st.header("Backend")
     api_url = st.text_input("FastAPI URL", value="http://127.0.0.1:8000").rstrip("/")
-    st.caption("Start the API separately with uvicorn before using this page.")
-
-client = httpx.Client(base_url=api_url, timeout=30.0)
 
 
 def api_error_message(error: Exception) -> str:
-    """Turn HTTP and connection failures into a short message for the UI."""
     if isinstance(error, httpx.HTTPStatusError):
         try:
             detail = error.response.json().get("detail", error.response.text)
@@ -27,176 +23,133 @@ def api_error_message(error: Exception) -> str:
             detail = error.response.text
         return f"API returned {error.response.status_code}: {detail}"
     if isinstance(error, httpx.RequestError):
-        return f"Could not reach the API at {api_url}. Is the FastAPI server running?"
+        return f"Could not reach {api_url}. Is FastAPI running?"
     return str(error)
 
 
 try:
-    health_response = client.get("/health")
-    health_response.raise_for_status()
-    health = health_response.json()
-    st.sidebar.success(
-        f"API online · {health['indexed_documents']} document(s) indexed"
-    )
-except (httpx.HTTPError, KeyError, ValueError) as exc:
-    st.sidebar.error(api_error_message(exc))
-    st.info("Start the backend, then refresh this page.")
-    st.stop()
+    with httpx.Client(base_url=api_url, timeout=600.0) as client:
+        health_response = client.get("/health")
+        health_response.raise_for_status()
+        health = health_response.json()
+        st.sidebar.success(
+            f"API online · {health['indexed_documents']} document(s) indexed"
+        )
+        upload_tab, ask_tab, library_tab, lab_tab = st.tabs(
+            ["Upload", "Ask", "Documents", "Retrieval lab"]
+        )
 
-upload_tab, ask_tab, library_tab, retrieval_tab = st.tabs(
-    ["Upload documents", "Ask a question", "Document library", "Retrieval & experiments"]
-)
-
-with upload_tab:
-    st.subheader("Add a document")
-    uploaded_file = st.file_uploader(
-        "Choose a UTF-8 text or Markdown file",
-        type=["txt", "md"],
-        help="The API currently accepts files up to 5 MB.",
-    )
-    if st.button("Upload and index", disabled=uploaded_file is None):
-        try:
-            response = client.post(
-                "/documents/upload",
-                files={
-                    "file": (
-                        uploaded_file.name,
-                        uploaded_file.getvalue(),
-                        uploaded_file.type or "application/octet-stream",
-                    )
-                },
+        with upload_tab:
+            st.subheader("Add a document")
+            uploaded_file = st.file_uploader(
+                "Choose a UTF-8 text or Markdown file", type=["txt", "md"]
             )
-            response.raise_for_status()
-            result = response.json()
-            st.success(
-                f"Indexed {result['filename']} into {result['chunks_added']} chunk(s)."
-            )
-            st.json(result)
-        except httpx.HTTPError as exc:
-            st.error(api_error_message(exc))
+            if st.button("Upload and index", disabled=uploaded_file is None):
+                response = client.post(
+                    "/documents/upload",
+                    files={"file": (uploaded_file.name, uploaded_file.getvalue(),
+                                    uploaded_file.type or "text/plain")},
+                )
+                response.raise_for_status()
+                st.success(f"Indexed {response.json()['filename']}.")
 
-with ask_tab:
-    st.subheader("Ask your documents")
-    question = st.text_area(
-        "Question",
-        placeholder="What do the documents say about hybrid retrieval?",
-        max_chars=4000,
-    )
-    if st.button("Get answer", type="primary", disabled=not question.strip()):
-        try:
-            response = client.post("/query", json={"question": question})
+        with ask_tab:
+            st.subheader("Ask your documents")
+            question = st.text_area("Question", max_chars=4000)
+            if st.button("Get answer", type="primary", disabled=not question.strip()):
+                response = client.post("/query", json={"question": question})
+                response.raise_for_status()
+                answer = response.json()
+                st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
+                for citation in answer["citations"]:
+                    with st.expander(
+                        f"{citation['label']} · {citation['source']} · {citation['chunk_id']}"
+                    ):
+                        st.write(citation["text"])
+
+        with library_tab:
+            st.subheader("Uploaded documents")
+            response = client.get("/documents")
             response.raise_for_status()
-            result = response.json()
-            if result["abstained"]:
-                st.warning(result["answer"])
+            documents = response.json()
+            if documents:
+                st.dataframe(documents, use_container_width=True, hide_index=True)
             else:
-                st.markdown("#### Answer")
-                st.write(result["answer"])
+                st.info("No documents uploaded in this API session.")
 
-            st.markdown("#### Retrieved sources")
-            if not result["citations"]:
-                st.caption("No source chunks were returned.")
-            for citation in result["citations"]:
-                with st.expander(
-                    f"{citation['label']} · {citation['source']} · {citation['chunk_id']}"
-                ):
-                    st.write(citation["text"])
-        except httpx.HTTPError as exc:
-            st.error(api_error_message(exc))
-
-with library_tab:
-    st.subheader("Uploaded documents")
-    try:
-        response = client.get("/documents")
-        response.raise_for_status()
-        documents = response.json()
-        if not documents:
-            st.info("No documents have been uploaded in this API session.")
-        else:
-            st.dataframe(documents, use_container_width=True, hide_index=True)
-    except httpx.HTTPError as exc:
-        st.error(api_error_message(exc))
-
-client.close()
-
-
-with st.tabs([""])[0]:
-    pass
-
-with st.container():
-    st.divider()
-    st.subheader("Retrieval configuration")
-    left, right = st.columns(2)
-    with left:
-        strategy = st.selectbox("Retrieval method", ["bm25", "dense", "hybrid"])
-        top_k = st.number_input("Top-K results", min_value=1, max_value=100, value=5)
-    with right:
-        rerank = st.checkbox("Rerank hybrid candidates (cross-encoder)")
-        candidate_k = st.number_input(
-            "Reranking candidate pool", min_value=1, max_value=200, value=20,
-            disabled=not rerank,
-        )
-    if st.button("Apply retrieval configuration"):
-        try:
-            response = client.put(
-                "/retrieval/config",
-                json={"strategy": strategy, "top_k": int(top_k),
-                      "rerank": rerank, "candidate_k": int(candidate_k)},
+        with lab_tab:
+            st.subheader("Retrieval configuration")
+            current_response = client.get("/retrieval/config")
+            current_response.raise_for_status()
+            current = current_response.json()
+            strategy = st.selectbox(
+                "Retrieval method", ["bm25", "dense", "hybrid"],
+                index=["bm25", "dense", "hybrid"].index(
+                    current["strategy"] if current["strategy"] in
+                    {"bm25", "dense", "hybrid"} else "bm25"
+                ),
             )
-            response.raise_for_status()
-            st.success("Retrieval configuration updated. Existing uploaded chunks were re-indexed.")
-            st.json(response.json())
-        except httpx.HTTPError as exc:
-            st.error(api_error_message(exc))
-
-    st.divider()
-    st.subheader("Run retrieval benchmark")
-    experiment_strategies = st.multiselect(
-        "Methods to compare", ["bm25", "dense", "hybrid"], default=["bm25", "dense", "hybrid"]
-    )
-    experiment_top_k = st.number_input(
-        "Benchmark cutoff", min_value=1, max_value=20, value=5, key="benchmark_top_k"
-    )
-    rerank_hybrid = st.checkbox("Also evaluate hybrid with cross-encoder reranking")
-    if st.button("Run benchmark", disabled=not experiment_strategies):
-        try:
-            response = client.post(
-                "/experiments/run",
-                json={"strategies": experiment_strategies,
-                      "top_k": int(experiment_top_k), "rerank_hybrid": rerank_hybrid},
-                timeout=600.0,
+            top_k = st.number_input("Top-K", min_value=1, max_value=100,
+                                    value=int(current["top_k"]))
+            rerank = st.checkbox("Rerank candidates with a cross-encoder")
+            candidate_k = st.number_input(
+                "Candidate pool", min_value=1, max_value=200, value=20,
+                disabled=not rerank,
             )
-            response.raise_for_status()
-            st.session_state["latest_experiment"] = response.json()
-            st.success("Benchmark completed and experiment records saved.")
-        except httpx.HTTPError as exc:
-            st.error(api_error_message(exc))
+            if st.button("Apply configuration"):
+                response = client.put(
+                    "/retrieval/config",
+                    json={"strategy": strategy, "top_k": int(top_k),
+                          "rerank": rerank, "candidate_k": int(candidate_k)},
+                )
+                response.raise_for_status()
+                st.success("Configuration applied; uploaded chunks were re-indexed.")
 
-    latest = st.session_state.get("latest_experiment")
-    if latest:
-        st.markdown("#### Latest comparison")
-        rows = [
-            {"Method": name, **details["metrics"]}
-            for name, details in latest["results"].items()
-        ]
-        st.dataframe(rows, use_container_width=True, hide_index=True)
+            st.divider()
+            st.subheader("Run fixed retrieval benchmark")
+            methods = st.multiselect(
+                "Methods to compare", ["bm25", "dense", "hybrid"],
+                default=["bm25", "dense", "hybrid"],
+            )
+            benchmark_k = st.number_input(
+                "Evaluation cutoff", min_value=1, max_value=20, value=5,
+                key="benchmark_k",
+            )
+            rerank_hybrid = st.checkbox("Include hybrid + cross-encoder")
+            if st.button("Run experiment", disabled=not methods):
+                response = client.post(
+                    "/experiments/run",
+                    json={"strategies": methods, "top_k": int(benchmark_k),
+                          "rerank_hybrid": rerank_hybrid},
+                )
+                response.raise_for_status()
+                st.session_state["experiment_result"] = response.json()
+                st.success("Experiment completed and saved.")
 
-    st.divider()
-    st.subheader("Experiment history")
-    if st.button("Refresh experiment history"):
-        try:
-            response = client.get("/experiments/history")
-            response.raise_for_status()
-            st.session_state["experiment_history"] = response.json()
-        except httpx.HTTPError as exc:
-            st.error(api_error_message(exc))
-    history = st.session_state.get("experiment_history", [])
-    if history:
-        st.dataframe(
-            [{"Run": item["run_id"], "Name": item["name"], "Created": item["created_at"],
-              **item["metrics"]} for item in history],
-            use_container_width=True, hide_index=True,
-        )
-    else:
-        st.caption("No experiment history loaded. Refresh to check saved runs.")
-\nclient.close()\n
+            result = st.session_state.get("experiment_result")
+            if result:
+                rows = [
+                    {"Method": name, **details["metrics"]}
+                    for name, details in result["results"].items()
+                ]
+                st.dataframe(rows, use_container_width=True, hide_index=True)
+
+            st.divider()
+            if st.button("Refresh experiment history"):
+                response = client.get("/experiments/history")
+                response.raise_for_status()
+                st.session_state["experiment_history"] = response.json()
+            history = st.session_state.get("experiment_history", [])
+            if history:
+                st.dataframe(
+                    [{"Run": item["run_id"], "Name": item["name"],
+                      "Created": item["created_at"], **item["metrics"]}
+                     for item in history],
+                    use_container_width=True, hide_index=True,
+                )
+            else:
+                st.caption("No saved runs loaded. Refresh experiment history.")
+
+except (httpx.HTTPError, KeyError, ValueError) as exc:
+    st.error(api_error_message(exc))
+    st.info("Check that the FastAPI backend is running and configured.")
