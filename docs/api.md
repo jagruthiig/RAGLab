@@ -1,22 +1,20 @@
 # FastAPI backend
 
-The API exposes the existing RAG pipeline over HTTP. It does not construct an embedding model or language-model client at import time; the caller supplies a configured `RAGPipeline`.
+The API exposes document Q&A, retrieval configuration, and fixed-dataset retrieval experiments. It receives a configured `RAGPipeline`; model clients are not created during module import.
 
-## Install
+## Install and run
 
 ```powershell
 pip install -e ".[dev,api,generation]"
 ```
 
-For dense or hybrid retrieval, also install the embedding extra:
+For dense/hybrid retrieval or reranking, also install Sentence Transformers:
 
 ```powershell
 pip install -e ".[dev,api,generation,embeddings]"
 ```
 
-## Create and run the app
-
-This first API version uses BM25 so it can be run without downloading an embedding model:
+Create `serve.py` in the repository root:
 
 ```python
 from raglab.api import create_app
@@ -31,36 +29,53 @@ pipeline = RAGPipeline(
 app = create_app(pipeline)
 ```
 
-Save that snippet in a local file named `serve.py`, then run:
+Run it:
 
 ```powershell
 $env:OPENAI_API_KEY = "your-api-key"
 uvicorn serve:app --reload
 ```
 
-Do not commit `serve.py` if it contains secrets. The API reads the key from the environment through the OpenAI client.
-
 ## Endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | Check whether a pipeline is configured |
+| GET | `/health` | API and document-count status |
 | GET | `/documents` | List documents uploaded in this process |
-| POST | `/documents/upload` | Upload and index a UTF-8 .txt or .md file |
-| POST | `/query` | Ask a question and receive an answer with citations |
+| POST | `/documents/upload` | Upload and index UTF-8 .txt/.md |
+| POST | `/query` | Ask a question and return citations |
+| GET | `/retrieval/config` | Read active retrieval settings |
+| PUT | `/retrieval/config` | Rebuild uploaded corpus with BM25, dense, or hybrid |
+| POST | `/experiments/run` | Run selected methods on the fixed benchmark |
+| GET | `/experiments/history` | Read saved experiment JSON records |
 
-Open `http://127.0.0.1:8000/docs` to try the endpoints through FastAPI's interactive API documentation.
+Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
-## Request example
+## Retrieval configuration example
 
 ```json
 {
-  "question": "What does the document say about retrieval?"
+  "strategy": "hybrid",
+  "top_k": 5,
+  "rerank": false,
+  "candidate_k": 20
 }
 ```
 
-The response contains the generated answer, an abstention flag, and structured citations with source names, chunk IDs and text.
+Changing the strategy rebuilds the retrieval index from chunks uploaded during the current API process. Dense and hybrid methods require the embeddings extra. Enabling reranking also requires Sentence Transformers and downloads the cross-encoder model on first use.
 
-## Current limits
+## Experiment request example
 
-Uploads are limited to 5 MB and support UTF-8 text and Markdown only. Uploaded files and indexes are local and in memory for this API process. Restarting the server clears the index and the in-memory document list; the upload files remain on disk. This version is intended for local development, not public deployment: it has no authentication, rate limiting, background ingestion, persistent vector index or experiment-management endpoints.
+```json
+{
+  "strategies": ["bm25", "dense", "hybrid"],
+  "top_k": 5,
+  "rerank_hybrid": false
+}
+```
+
+Experiments use the checked-in four-document, five-question benchmark and save per-query diagnostics under `reports/experiments/`. This is a small smoke-test dataset, not evidence that one retrieval method is generally superior.
+
+## Limits
+
+Uploads are limited to 5 MB and support UTF-8 text and Markdown. Uploaded documents and active indexes are held in memory; restarting the API clears them. Experiment history is stored as local JSON files. There is no authentication, rate limiting, persistent document index, or production deployment hardening.
