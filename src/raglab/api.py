@@ -421,12 +421,15 @@ def create_app(
                 "second_latency_ms": right.get("latency_ms"),
             })
 
+        from raglab.attribution import attribute_experiment_changes
+
         return {
             "first": {"run_id": first_id, "name": first.get("name"), "config": first.get("config", {})},
             "second": {"run_id": second_id, "name": second.get("name"), "config": second.get("config", {})},
             "metrics": metric_comparison,
             "common_query_count": len(common_queries),
             "query_comparison": query_comparison,
+            "attribution": attribute_experiment_changes(first, second),
         }
 
     return app
