@@ -294,3 +294,8 @@ docker compose up --build
 ```
 
 Open the dashboard at `http://localhost:8501` and API docs at `http://localhost:8000/docs`. See [deployment notes](docs/deployment.md) for environment variables and current runtime limitations. The container setup does not configure a retrieval pipeline or generator by itself.
+
+
+## Local pipeline mode
+
+Docker Compose starts a no-paid-API BM25 pipeline by default. Its extractive generator returns a retrieved evidence passage with a citation; it is a smoke-test baseline, not an LLM answer generator. Uploaded .txt and .md documents are stored with filename metadata and re-indexed at API startup. See [deployment notes](docs/deployment.md#local-pipeline-and-restart-recovery) for configuration and limitations.
