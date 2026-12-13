@@ -733,3 +733,15 @@ def test_unified_experiment_report_endpoint_combines_saved_records(tmp_path):
     assert row["generation_run_count"] == 1
     assert row["mean_reviewed_faithfulness"] == 1.0
     assert row["mean_reviewed_answer_relevance_f1"] == 0.9
+
+
+def test_readiness_reports_http_service_and_pipeline_state():
+    client = TestClient(create_app())
+    response = client.get("/ready")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ready",
+        "pipeline_configured": False,
+        "query_service_available": False,
+    }
