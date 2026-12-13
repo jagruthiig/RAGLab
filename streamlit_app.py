@@ -17,6 +17,7 @@ with st.sidebar:
     api_url = st.text_input(
         "FastAPI URL", value=os.getenv("RAGLAB_API_URL", "http://127.0.0.1:8000")
     ).rstrip("/")
+    api_key = os.getenv("RAGLAB_API_KEY", "")
 
 
 def api_error_message(error: Exception) -> str:
@@ -32,7 +33,11 @@ def api_error_message(error: Exception) -> str:
 
 
 try:
-    with httpx.Client(base_url=api_url, timeout=600.0) as client:
+    with httpx.Client(
+        base_url=api_url,
+        timeout=httpx.Timeout(60.0, connect=5.0),
+        headers={"X-API-Key": api_key} if api_key else {},
+    ) as client:
         health_response = client.get("/health")
         health_response.raise_for_status()
         health = health_response.json()
