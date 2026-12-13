@@ -353,7 +353,7 @@ try:
                         grouped_runs.setdefault(group_id, []).append(item)
                 eligible_groups = {
                     group_id: items for group_id, items in grouped_runs.items()
-                    if len(items) >= 1
+                    if len(items) >= 2
                 }
                 if len(eligible_groups) >= 2:
                     group_labels = {
