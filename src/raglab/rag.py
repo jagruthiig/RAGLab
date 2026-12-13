@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Protocol
 
 from raglab.vector_store import SearchResult
@@ -34,6 +35,7 @@ class RAGResponse:
     citations: tuple[SourceCitation, ...]
     retrieved: tuple[SearchResult, ...]
     abstained: bool
+    latency_ms: float = 0.0
 
 
 class RAGPipeline:
@@ -66,6 +68,7 @@ class RAGPipeline:
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
 
+        started = perf_counter()
         results: list[SearchResult] = self.retriever.retrieve(
             question,
             top_k=self.top_k,
@@ -80,6 +83,7 @@ class RAGPipeline:
                 citations=(),
                 retrieved=(),
                 abstained=True,
+                latency_ms=(perf_counter() - started) * 1000,
             )
 
         citations = tuple(
@@ -106,6 +110,7 @@ class RAGPipeline:
             citations=citations,
             retrieved=tuple(results),
             abstained=abstained,
+            latency_ms=(perf_counter() - started) * 1000,
         )
 
 
