@@ -152,7 +152,7 @@ Use the same cases and K values when comparing dense, BM25, and hybrid retrieval
 
 ## Run the retrieval benchmark
 
-The small fixed benchmark lives in data/benchmark/. It contains four short documents and five questions with relevance labels. To compare all three retrieval methods, install the embedding extra and run:
+The small development benchmark lives in `data/benchmark/`. It contains eight short documents and thirteen questions with source-level relevance labels and exact evidence-span judgments. All questions are currently in the development split; there is no held-out test set. Validate the annotations first, then compare retrieval methods:
 
 ~~~powershell
 pip install -e ".[dev,embeddings]"
