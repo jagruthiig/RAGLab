@@ -36,7 +36,7 @@
     },
     {
       "id": "bm25-contradicted-1",
-      "claim": "BM25 understands synonyms without any additional semantic component.",
+      "claim": "BM25 is a neural embedding retriever rather than a keyword retrieval method.",
       "human_verdict": "contradicted",
       "evidence": [
         {
