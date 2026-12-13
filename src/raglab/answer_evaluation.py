@@ -383,7 +383,9 @@ def compare_answer_runs(
             "answer_precision": sum(score.precision for score in relevance_scores) / count,
             "answer_recall": sum(score.recall for score in relevance_scores) / count,
             "answer_f1": sum(score.f1 for score in relevance_scores) / count,
-            "citation_precision": sum(score.citation_precision for score in citation_scores) / count,
+            "citation_precision": (
+                sum(score.citation_precision for score in citation_scores) / count
+            ),
             "citation_coverage": sum(score.citation_coverage for score in citation_scores) / count,
         }
     return comparisons
