@@ -28,6 +28,9 @@ http://localhost:8000/health; the Compose health check uses /ready.
 | `RAGLAB_CHUNK_SIZE` | `500` | Character chunk size |
 | `RAGLAB_CHUNK_OVERLAP` | `50` | Character overlap |
 | `RAGLAB_API_URL` | `http://127.0.0.1:8000` | Dashboard's backend URL |
+| `RAGLAB_RETRIEVAL_STRATEGY` | `bm25` | Built-in local retrieval strategy |
+| `RAGLAB_TOP_K` | `5` | Number of retrieved chunks |
+| `RAGLAB_ENABLE_DEFAULT_PIPELINE` | `true` in Compose | Enable the built-in local pipeline |
 
 The API also reads these settings directly from its process environment when
 created with the default `create_app()` arguments. Explicit arguments passed to
