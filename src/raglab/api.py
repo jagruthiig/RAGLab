@@ -273,6 +273,7 @@ def create_app(
             duration_ms = (perf_counter() - request_started) * 1000
             record = {
                 "trace_id": trace_id,
+                "configuration": dict(app.state.retrieval_config),
                 "timestamp": utc_timestamp(),
                 "question": request.question,
                 "status": "error",
@@ -288,9 +289,23 @@ def create_app(
             app.state.traces[trace_id] = record
             raise HTTPException(status_code=502, detail="Retrieval or generation failed.",
                                 headers={"X-Trace-ID": trace_id}) from exc
+        diagnostic_record = diagnose_response(response).to_dict()
         if response.trace is not None:
             record = {
                 "trace_id": response.trace.trace_id,
+                "configuration": dict(app.state.retrieval_config),
+                "abstained": response.abstained,
+                "citation_count": len(response.citations),
+                "diagnostics": {
+                    "status": diagnostic_record["status"],
+                    "counts_by_severity": {
+                        severity: sum(
+                            item["severity"] == severity
+                            for item in diagnostic_record["diagnostics"]
+                        )
+                        for severity in ("info", "warning", "error")
+                    },
+                },
                 "timestamp": utc_timestamp(),
                 "question": response.question,
                 "status": "success",
@@ -329,7 +344,7 @@ def create_app(
             ],
             diagnostics=[
                 DiagnosticOutput(**item)
-                for item in diagnose_response(response).to_dict()["diagnostics"]
+                for item in diagnostic_record["diagnostics"]
             ],
             trace_id=response.trace.trace_id if response.trace else "",
             stages=[
@@ -360,6 +375,16 @@ def create_app(
             raise HTTPException(status_code=422, detail="limit must be between 1 and 1000.")
         records = load_trace_history(app.state.trace_dir, limit=limit)
         return {"traces": records, "summary": summarize_trace_history(records)}
+
+    @app.get("/traces/tradeoffs")
+    def trace_tradeoffs(limit: int = 1000) -> dict[str, object]:
+        """Compare observed cost, latency, and answer-quality signals by config."""
+        if limit < 1 or limit > 5000:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 5000.")
+        from raglab.tradeoffs import analyze_trace_tradeoffs
+
+        records = load_trace_history(app.state.trace_dir, limit=limit)
+        return analyze_trace_tradeoffs(records)
 
     @app.get("/traces/{trace_id}")
     def get_trace(trace_id: str) -> dict[str, object]:
