@@ -85,11 +85,11 @@ def validate_benchmark_dataset(
         case_ids.add(case_id)
         if not isinstance(query, str) or not query.strip():
             raise ValueError(f"Case '{case_id}' needs a non-empty query")
-        if split not in _VALID_SPLITS:
+        if not isinstance(split, str) or split not in _VALID_SPLITS:
             raise ValueError(f"Case '{case_id}' has an invalid split")
-        if difficulty not in _VALID_DIFFICULTIES:
+        if not isinstance(difficulty, str) or difficulty not in _VALID_DIFFICULTIES:
             raise ValueError(f"Case '{case_id}' has an invalid difficulty")
-        if query_type not in _VALID_QUERY_TYPES:
+        if not isinstance(query_type, str) or query_type not in _VALID_QUERY_TYPES:
             raise ValueError(f"Case '{case_id}' has an invalid query_type")
         split_counts[split] += 1
         query_counts[query] = query_counts.get(query, 0) + 1
@@ -103,7 +103,7 @@ def validate_benchmark_dataset(
         ):
             raise ValueError(f"Case '{case_id}' needs a positive source relevance grade")
         for source, grade in relevant_sources.items():
-            if source not in sources:
+            if not isinstance(source, str) or source not in sources:
                 raise ValueError(f"Case '{case_id}' references unknown source: {source}")
             if not isinstance(grade, int) or isinstance(grade, bool) or grade < 0:
                 raise ValueError(f"Case '{case_id}' has an invalid relevance grade")
@@ -111,6 +111,14 @@ def validate_benchmark_dataset(
         passages = item.get("relevant_passages")
         if not isinstance(passages, list) or not passages:
             raise ValueError(f"Case '{case_id}' needs relevant_passages")
+        if not any(
+            isinstance(passage, dict)
+            and isinstance(passage.get("grade"), int)
+            and not isinstance(passage.get("grade"), bool)
+            and passage.get("grade") > 0
+            for passage in passages
+        ):
+            raise ValueError(f"Case '{case_id}' needs a positive passage grade")
         passage_ids: set[str] = set()
         for passage in passages:
             if not isinstance(passage, dict):
@@ -124,7 +132,7 @@ def validate_benchmark_dataset(
             if passage_id in passage_ids:
                 raise ValueError(f"Case '{case_id}' has duplicate passage id: {passage_id}")
             passage_ids.add(passage_id)
-            if source not in sources:
+            if not isinstance(source, str) or source not in sources:
                 raise ValueError(f"Case '{case_id}' passage references unknown source: {source}")
             if not isinstance(text, str) or not text.strip():
                 raise ValueError(f"Passage '{passage_id}' needs exact evidence text")
