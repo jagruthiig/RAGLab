@@ -816,3 +816,52 @@ def test_required_api_key_fails_fast_when_missing(monkeypatch):
 
     with pytest.raises(ValueError, match="RAGLAB_API_KEY is required"):
         create_app()
+
+
+def test_query_can_be_limited_to_selected_documents(tmp_path):
+    client, _ = make_client(tmp_path)
+    first = client.post(
+        "/documents/upload",
+        files={"file": ("first.txt", b"First document evidence.", "text/plain")},
+    ).json()
+    client.post(
+        "/documents/upload",
+        files={"file": ("second.txt", b"Second document evidence.", "text/plain")},
+    )
+
+    response = client.post(
+        "/query",
+        json={"question": "What is in the document?", "document_ids": [first["document_id"]]},
+    )
+
+    assert response.status_code == 200
+    assert [item["source"] for item in response.json()["citations"]] == ["first.txt"]
+
+
+def test_delete_document_removes_file_and_rebuilds_index(tmp_path):
+    client, retriever = make_client(tmp_path)
+    uploaded = client.post(
+        "/documents/upload",
+        files={"file": ("remove-me.txt", b"Document that should be removed.", "text/plain")},
+    ).json()
+    client.post(
+        "/documents/upload",
+        files={"file": ("keep-me.txt", b"Document that should remain.", "text/plain")},
+    )
+
+    response = client.delete(f"/documents/{uploaded['document_id']}")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "deleted"
+    remaining = client.get("/documents").json()
+    assert [item["filename"] for item in remaining] == ["keep-me.txt"]
+    assert len(client.app.state.pipeline.retriever.chunks) == 1
+    assert client.post(
+        "/query",
+        json={"question": "What is here?", "document_ids": [uploaded["document_id"]]},
+    ).status_code == 404
+
+
+def test_delete_unknown_document_returns_404(tmp_path):
+    client, _ = make_client(tmp_path)
+    assert client.delete(f"/documents/{'a' * 32}").status_code == 404
