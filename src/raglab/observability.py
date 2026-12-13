@@ -60,12 +60,29 @@ def summarize_trace_history(records: list[Mapping[str, object]]) -> dict[str, ob
     stage_failures: dict[str, int] = defaultdict(int)
     totals: list[float] = []
     failed_traces = 0
+    prompt_tokens: list[int] = []
+    completion_tokens: list[int] = []
+    total_tokens: list[int] = []
+    estimated_costs: list[float] = []
     for record in records:
         if record.get("status") == "error":
             failed_traces += 1
         total = record.get("latency_ms")
         if isinstance(total, (int, float)) and not isinstance(total, bool) and math.isfinite(total) and total >= 0:
             totals.append(float(total))
+        usage = record.get("generation_usage")
+        if isinstance(usage, dict):
+            for field, target in (
+                ("prompt_tokens", prompt_tokens),
+                ("completion_tokens", completion_tokens),
+                ("total_tokens", total_tokens),
+            ):
+                value = usage.get(field)
+                if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                    target.append(value)
+            cost = usage.get("estimated_cost_usd")
+            if isinstance(cost, (int, float)) and not isinstance(cost, bool) and math.isfinite(cost) and cost >= 0:
+                estimated_costs.append(float(cost))
         stages = record.get("stages", [])
         if not isinstance(stages, list):
             continue
@@ -96,6 +113,14 @@ def summarize_trace_history(records: list[Mapping[str, object]]) -> dict[str, ob
         "trace_count": len(records),
         "failed_trace_count": failed_traces,
         "mean_latency_ms": mean(totals) if totals else 0.0,
+        "generation_usage": {
+            "traces_with_usage": len(prompt_tokens),
+            "prompt_tokens": sum(prompt_tokens),
+            "completion_tokens": sum(completion_tokens),
+            "total_tokens": sum(total_tokens),
+            "estimated_cost_usd": sum(estimated_costs),
+            "traces_with_cost_estimate": len(estimated_costs),
+        },
         "stages": distributions,
     }
 
