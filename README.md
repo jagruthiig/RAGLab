@@ -211,7 +211,7 @@ Once the dashboard is open:
 2. Select **Upload and index**. RAGLab splits the document into chunks and adds them to the active retriever.
 3. Open **Ask**, enter a question that the document should answer, and select **Get answer**.
 4. Inspect the answer, source citations, retrieved evidence, and pipeline trace.
-5. Open **Documents** to see the files uploaded to the current API session.
+5. Open **Documents** to see the files in the API's configured document library. Uploaded files are stored locally and are reloaded when the API starts with a configured pipeline.
 6. Open **Retrieval lab** to change the retrieval method or run the fixed benchmark.
 
 The default extractive generator returns an evidence passage with a citation. It is a simple baseline for checking the retrieval flow, not an LLM-generated response.
