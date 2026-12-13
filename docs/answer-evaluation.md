@@ -178,3 +178,67 @@ entail the claims. Token F1 is a lexical baseline, not semantic correctness.
 Faithfulness still requires reviewed claim assessments through
 `evaluate_claim_support` (or a separately validated judge). Latency depends
 on hardware, model loading, network conditions, and provider response time.
+
+
+## Claim-level semantic faithfulness
+
+Citation validation checks whether a label exists; it does not check whether
+the cited passage supports the sentence. The separate
+`raglab.faithfulness` module evaluates sentence-sized claim candidates
+against evidence passages and returns one of three verdicts:
+
+- `supported`: the evidence entails the claim.
+- `contradicted`: the evidence conflicts with the claim.
+- `insufficient`: the evidence does not establish the claim either way.
+
+```python
+from raglab.faithfulness import (
+    OpenAIClaimJudge,
+    evaluate_response_faithfulness,
+)
+
+judge = OpenAIClaimJudge(model="gpt-4o-mini")
+evaluation = evaluate_response_faithfulness(response, judge)
+
+print(evaluation.faithfulness)
+for judgment in evaluation.judgments:
+    print(judgment.verdict, judgment.claim, judgment.explanation)
+```
+
+The evaluator uses cited passages when a sentence has recognised citation
+labels. If a sentence has no recognised inline citation, it checks against
+all passages supplied to the response. Claim extraction is sentence-based,
+so a sentence containing multiple factual clauses may need to be split by a
+reviewer before evaluation.
+
+### Validate an automated judge against human labels
+
+`data/benchmark/claim_judgments.json` contains a small set of manually
+labelled claim/evidence pairs. Load it and measure judge agreement:
+
+```python
+from raglab.faithfulness import load_human_claim_cases, validate_judge
+
+cases = load_human_claim_cases("data/benchmark/claim_judgments.json")
+validation = validate_judge(cases, judge)
+
+print(validation.accuracy)
+print(validation.macro_f1)
+print(validation.cohen_kappa)
+print(validation.confusion)
+print(validation.disagreements)
+```
+
+Accuracy and macro-F1 summarise classification performance; Cohen's kappa
+adjusts observed agreement for agreement expected from the label frequencies.
+Inspect disagreements rather than relying on one aggregate number. The checked-in
+examples are a small development set, not enough to establish judge reliability.
+Human labels can also be subjective, so use multiple reviewers and adjudicate
+disagreements before treating a larger set as a reference standard.
+
+The OpenAI adapter is optional and requires the `generation` extra and an API
+key. It sends the claim and evidence to the model with outside knowledge
+explicitly disallowed. Model verdicts are still fallible: test the selected
+model, prompt, and settings against a larger human-labelled set before using
+scores for comparisons or release decisions. A judge should never be treated
+as ground truth merely because it returns structured JSON.
