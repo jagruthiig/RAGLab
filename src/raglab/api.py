@@ -450,7 +450,7 @@ def create_app(
         structural = evaluate_answer(response)
         relevance = (
             answer_relevance(
-                re.sub(r"\\[[A-Za-z][A-Za-z0-9_-]*\\]", "", response.answer),
+                re.sub(r"\[[A-Za-z][A-Za-z0-9_-]*\]", "", response.answer),
                 request.reference_answer,
             )
             if request.reference_answer is not None and not response.abstained
