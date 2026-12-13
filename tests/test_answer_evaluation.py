@@ -201,8 +201,8 @@ def test_load_answerability_cases_supports_split_filtering(tmp_path):
     path.write_text(
         json.dumps({
             "cases": [
-                {"question": "Q1?", "answerable": True, "split": "development"},
-                {"question": "Q2?", "answerable": False, "split": "test"},
+                {"id": "q1", "question": "Q1?", "answerable": True, "split": "development"},
+                {"id": "q2", "question": "Q2?", "answerable": False, "split": "test"},
             ]
         }),
         encoding="utf-8",
