@@ -30,6 +30,7 @@ def create_annotation_template(
             "source_candidates": sorted(set(document_paths)),
             "source_judgments": [],
             "passage_judgments": [],
+            "claim_judgments": [],
             "comments": "",
         })
     template = {
@@ -78,7 +79,8 @@ def validate_annotation_file(
         seen.add(identity)
         sources = record.get("source_judgments", [])
         passages = record.get("passage_judgments", [])
-        if not isinstance(sources, list) or not isinstance(passages, list):
+        claims = record.get("claim_judgments", [])
+        if not isinstance(sources, list) or not isinstance(passages, list) or not isinstance(claims, list):
             raise ValueError(f"Judgments for '{case_id}' must be lists")
         seen_sources: set[str] = set()
         for item in sources:
@@ -111,6 +113,23 @@ def validate_annotation_file(
             if not isinstance(grade, int) or isinstance(grade, bool) or grade not in range(4):
                 raise ValueError("Passage grades must be integers from 0 to 3")
             passage_labels[(case_id, passage_id)][annotator] = grade
+        seen_claims: set[str] = set()
+        for item in claims:
+            if not isinstance(item, dict):
+                raise ValueError("Claim judgments must be objects")
+            claim_id = item.get("claim_id")
+            claim_text = item.get("claim")
+            verdict = item.get("verdict")
+            evidence_ids = item.get("evidence_ids", [])
+            if not isinstance(claim_id, str) or not claim_id.strip() or claim_id in seen_claims:
+                raise ValueError(f"Claim IDs for '{case_id}' must be unique and non-empty")
+            seen_claims.add(claim_id)
+            if not isinstance(claim_text, str) or not claim_text.strip():
+                raise ValueError(f"Claim '{claim_id}' needs claim text")
+            if verdict not in {"supported", "contradicted", "insufficient"}:
+                raise ValueError(f"Claim '{claim_id}' has an invalid verdict")
+            if not isinstance(evidence_ids, list) or any(not isinstance(value, str) or not value.strip() for value in evidence_ids):
+                raise ValueError(f"Claim '{claim_id}' evidence_ids must be non-empty strings")
 
     def agreement(groups: dict[tuple[str, str], dict[str, int]]) -> dict[str, Any]:
         observed: list[tuple[int, int]] = []
