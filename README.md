@@ -159,6 +159,36 @@ Streamlit will print a local URL. Open:
 
 Leave both terminals running while you use the app: the dashboard sends requests to the FastAPI backend.
 
+### Check that the backend is running
+
+Before opening the dashboard, visit **http://127.0.0.1:8000/health** in your browser. You should see a JSON health response from the API. You can also open **http://127.0.0.1:8000/docs** to confirm that the FastAPI documentation loads.
+
+In PowerShell, you can check it with:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+If the health URL does not respond, the dashboard will show an error such as:
+
+```text
+Could not reach http://127.0.0.1:8000. Is FastAPI running?
+```
+
+This usually means the API server is not running, is running on a different port, or the dashboard is pointed at the wrong address. It does not usually mean Streamlit itself failed to start.
+
+To fix it:
+
+1. Go back to the first terminal and make sure the API command is still running. If it has stopped, activate `.venv` and start it again with `python -m uvicorn raglab.api:app --reload`.
+2. Keep that terminal open. Do not close it while using the dashboard.
+3. In the second terminal, start Streamlit with `python -m streamlit run streamlit_app.py`.
+4. In the dashboard's **FastAPI URL** field in the left sidebar, use `http://127.0.0.1:8000` unless you deliberately started the API on another address or port.
+5. Refresh the dashboard page.
+
+If you changed the API port, update the **FastAPI URL** field to match it. If you configured API-key protection, set the same `RAGLAB_API_KEY` environment variable before starting both processes.
+
+To stop the app, press **Ctrl+C** in each terminal.
+
 ---
 
 ## Try it in the dashboard
