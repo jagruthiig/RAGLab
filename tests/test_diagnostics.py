@@ -19,8 +19,8 @@ def make_response(
         SourceCitation("S1", "c1", "notes.md", "RAG combines retrieval and generation.")
     ])
     if retrieved is None:
-        chunk = Chunk("c1", "doc1", "RAG combines retrieval and generation.",
-                      {"source": "notes.md"}, 0, 39)
+        text = "RAG combines retrieval and generation."
+        chunk = Chunk("c1", "doc1", text, {"source": "notes.md"}, 0, len(text))
         retrieved = (SearchResult(chunk, 0.9),)
     return RAGResponse("What is RAG?", answer, citation_items, tuple(retrieved),
                        abstained, latency_ms)
