@@ -178,22 +178,20 @@ The default extractive generator returns an evidence passage with a citation. It
 
 RAGLab includes a small development benchmark in `data/benchmark/` with eight documents and thirteen questions. It is useful for checking that the experiment workflow runs and for comparing retrieval methods on the same questions. It is not a held-out test set and should not be used to claim that one method is universally better.
 
-With the virtual environment active, run:
+The runner compares BM25, dense, and hybrid retrieval, so install the optional embeddings dependency first:
+
+```bash
+python -m pip install -e ".[embeddings]"
+```
+
+Then validate the benchmark annotations and run it:
 
 ```bash
 python scripts/validate_benchmark.py
 python scripts/run_benchmark.py
 ```
 
-The runner compares BM25, dense, and hybrid retrieval and saves experiment records under `reports/experiments/`.
-
-Dense retrieval requires the optional embeddings dependency. If you have not installed it, install the extras first:
-
-```bash
-python -m pip install -e ".[embeddings]"
-```
-
-The first dense or reranking run may download a model, so it can take longer and needs an internet connection.
+The runner saves experiment records under `reports/experiments/`. The first dense or reranking run may download a model, so it can take longer and needs an internet connection.
 
 ## Run the tests
 
