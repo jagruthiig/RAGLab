@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-from time import perf_counter
 from pathlib import Path
+from time import perf_counter
 from typing import Literal
 from uuid import uuid4
 
@@ -12,15 +12,15 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from raglab.chunking import chunk_document
-from raglab.documents import load_directory, load_text_file
-from raglab.rag import RAGPipeline
 from raglab.diagnostics import diagnose_response
+from raglab.documents import load_directory, load_text_file
 from raglab.observability import (
     load_trace_history,
     save_trace,
     summarize_trace_history,
     utc_timestamp,
 )
+from raglab.rag import RAGPipeline
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
