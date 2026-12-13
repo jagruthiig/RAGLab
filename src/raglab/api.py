@@ -20,7 +20,7 @@ from raglab.observability import (
     summarize_trace_history,
     utc_timestamp,
 )
-from raglab.rag import GenerationUsage, RAGPipeline
+from raglab.rag import RAGPipeline
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
