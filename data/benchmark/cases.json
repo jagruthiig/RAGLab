@@ -96,6 +96,150 @@
       "split": "development",
       "difficulty": "medium",
       "query_type": "conceptual"
+    },
+    {
+      "id": "chunk-overlap",
+      "query": "Why might adjacent text chunks share some of the same content?",
+      "split": "development",
+      "difficulty": "easy",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "chunking-notes.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "overlap-purpose",
+          "source": "chunking-notes.md",
+          "text": "Overlap can preserve information near boundaries, but too much overlap creates redundant results and increases indexing cost.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "structure-aware-chunking",
+      "query": "Why can splitting at paragraph or section boundaries be preferable to cutting text at arbitrary character positions?",
+      "split": "development",
+      "difficulty": "medium",
+      "query_type": "semantic",
+      "relevant_sources": {
+        "chunking-notes.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "chunk-boundaries",
+          "source": "chunking-notes.md",
+          "text": "Splitting at paragraph or section boundaries can preserve meaning better than cutting text at arbitrary character positions, although structured splitting needs more logic.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "reranker-recall-limit",
+      "query": "Can a second-stage reranker find evidence that the initial retriever never returned?",
+      "split": "development",
+      "difficulty": "easy",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "reranking-notes.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "reranker-candidate-limit",
+          "source": "reranking-notes.md",
+          "text": "A reranker cannot recover evidence that the first-stage retriever did not retrieve. Candidate recall therefore places an upper bound on what the reranking stage can return.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "reranking-tradeoff",
+      "query": "What is the main cost of adding a cross-encoder after candidate retrieval?",
+      "split": "development",
+      "difficulty": "medium",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "reranking-notes.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "reranker-cost",
+          "source": "reranking-notes.md",
+          "text": "This adds inference cost and latency, so the candidate count and reranker should be evaluated against the quality improvement.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "citation-entailment",
+      "query": "Does attaching a source identifier to a generated statement guarantee that the source supports it?",
+      "split": "development",
+      "difficulty": "medium",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "grounded-generation.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "citation-support",
+          "source": "grounded-generation.md",
+          "text": "Merely including a source label in an answer does not prove that the cited passage entails the claim.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "abstention",
+      "query": "How should a RAG system respond when retrieved passages do not contain enough information to answer?",
+      "split": "development",
+      "difficulty": "easy",
+      "query_type": "semantic",
+      "relevant_sources": {
+        "grounded-generation.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "insufficient-evidence",
+          "source": "grounded-generation.md",
+          "text": "When the retrieved evidence is missing or insufficient, the system should say that it cannot answer from the available sources instead of filling the gap with an unsupported guess.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "heldout-test",
+      "query": "What is the purpose of keeping a test set untouched while selecting retrieval parameters?",
+      "split": "development",
+      "difficulty": "medium",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "evaluation-design.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "test-isolation",
+          "source": "evaluation-design.md",
+          "text": "A held-out test set should remain untouched during tuning and should be used only for final evaluation.",
+          "grade": 3
+        }
+      ]
+    },
+    {
+      "id": "near-duplicate-leakage",
+      "query": "How can similar questions appearing in both development and test data distort reported retrieval performance?",
+      "split": "development",
+      "difficulty": "hard",
+      "query_type": "conceptual",
+      "relevant_sources": {
+        "evaluation-design.md": 3
+      },
+      "relevant_passages": [
+        {
+          "id": "query-leakage",
+          "source": "evaluation-design.md",
+          "text": "Splitting near-duplicate questions across development and test sets can make test performance look better than it generalizes.",
+          "grade": 3
+        }
+      ]
     }
   ],
   "version": "1.1",
