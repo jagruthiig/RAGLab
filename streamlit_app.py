@@ -35,7 +35,7 @@ def api_error_message(error: Exception) -> str:
 try:
     with httpx.Client(
         base_url=api_url,
-        timeout=httpx.Timeout(60.0, connect=5.0),
+        timeout=httpx.Timeout(600.0, connect=5.0),
         headers={"X-API-Key": api_key} if api_key else {},
     ) as client:
         health_response = client.get("/health")
