@@ -47,3 +47,6 @@ reports/experiments/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Runtime backups
+backups/
