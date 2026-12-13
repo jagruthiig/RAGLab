@@ -665,7 +665,15 @@ def test_trace_answer_evaluation_rejects_unknown_trace_and_invalid_evidence(tmp_
 
 
 def test_generation_benchmark_endpoint_runs_reference_dataset(tmp_path):
-    client, _ = make_client(tmp_path)
+    from raglab.api import create_app
+
+    pipeline = RAGPipeline(FakeRetriever(), FakeGenerator())
+    client = TestClient(create_app(
+        pipeline,
+        upload_dir=tmp_path / "uploads",
+        experiment_dir=tmp_path / "experiments",
+        chunk_size=100,
+    ))
     response = client.post(
         "/experiments/generation-run",
         json={"strategies": ["bm25"], "top_k": 3, "dataset": "reference"},
