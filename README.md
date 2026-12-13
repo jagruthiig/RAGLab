@@ -228,3 +228,10 @@ Query traces are persisted as individual JSON files under
 Failed pipeline calls also produce an error trace; the response includes its
 ID in the `X-Trace-ID` header. Trace files are local runtime data and are not
 committed to the repository by default.
+
+
+Retrieval traces also include strategy-specific execution details: dense query
+embedding and vector-search timings, BM25 tokenization and scoring, hybrid
+component rankings and RRF settings, and first-stage/reranking candidate
+counts. These measurements help explain one query; repeated experiments are
+still needed for reliable performance comparisons.
