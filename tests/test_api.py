@@ -163,7 +163,7 @@ def test_bm25_experiment_endpoint_saves_history(tmp_path):
     assert response.status_code == 200
     payload = response.json()
     assert payload["benchmark_documents"] == 8
-    assert payload["benchmark_queries"] == 5
+    assert payload["benchmark_queries"] == 13
     assert "bm25" in payload["results"]
     assert "recall@1" in payload["results"]["bm25"]["metrics"]
     history = client.get("/experiments/history")
