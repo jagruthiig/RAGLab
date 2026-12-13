@@ -62,6 +62,36 @@ def test_summary_reports_stage_latency_and_failures():
     assert summary["stages"]["pipeline"]["failure_count"] == 1
 
 
+def test_summary_aggregates_generation_tokens_and_estimated_cost():
+    records = [
+        {
+            **record("a" * 32),
+            "generation_usage": {
+                "prompt_tokens": 100,
+                "completion_tokens": 20,
+                "total_tokens": 120,
+                "estimated_cost_usd": 0.0001,
+            },
+        },
+        {
+            **record("b" * 32),
+            "generation_usage": {
+                "prompt_tokens": 200,
+                "completion_tokens": 30,
+                "total_tokens": 230,
+                "estimated_cost_usd": None,
+            },
+        },
+    ]
+    usage = summarize_trace_history(records)["generation_usage"]
+    assert usage["traces_with_usage"] == 2
+    assert usage["prompt_tokens"] == 300
+    assert usage["completion_tokens"] == 50
+    assert usage["total_tokens"] == 350
+    assert usage["estimated_cost_usd"] == 0.0001
+    assert usage["traces_with_cost_estimate"] == 1
+
+
 def test_history_limit_must_be_positive(tmp_path):
     with pytest.raises(ValueError, match="positive"):
         load_trace_history(tmp_path, limit=0)
