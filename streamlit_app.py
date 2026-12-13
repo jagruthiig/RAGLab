@@ -181,9 +181,27 @@ try:
 
         with ask_tab:
             st.subheader("Ask your documents")
+            available_documents = client.get("/documents").json()
+            document_options = {
+                f"{item['filename']} · {item['document_id'][:8]}": item["document_id"]
+                for item in available_documents
+            }
+            selected_labels = st.multiselect(
+                "Documents to use",
+                list(document_options),
+                default=list(document_options),
+                help="Choose one or more uploaded documents. Leave all selected to search the full library.",
+                key="ask_document_selection",
+            )
             question = st.text_area("Question", max_chars=4000)
-            if st.button("Get answer", type="primary", disabled=not question.strip()):
-                response = client.post("/query", json={"question": question})
+            if st.button("Get answer", type="primary", disabled=not question.strip() or not selected_labels):
+                response = client.post(
+                    "/query",
+                    json={
+                        "question": question,
+                        "document_ids": [document_options[label] for label in selected_labels],
+                    },
+                )
                 response.raise_for_status()
                 answer = response.json()
                 st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
@@ -386,11 +404,32 @@ try:
 
         with library_tab:
             st.subheader("Uploaded documents")
+            st.caption("Review your library here. Use the Ask tab to choose which documents answer a question.")
             response = client.get("/documents")
             response.raise_for_status()
             documents = response.json()
             if documents:
                 st.dataframe(documents, width="stretch", hide_index=True)
+                delete_options = {
+                    f"{item['filename']} · {item['document_id'][:8]}": item["document_id"]
+                    for item in documents
+                }
+                document_to_delete = st.selectbox(
+                    "Choose a document to delete",
+                    list(delete_options),
+                    key="document_to_delete",
+                )
+                confirm_delete = st.checkbox(
+                    "I understand this permanently removes the uploaded file and its indexed chunks.",
+                    key="confirm_document_delete",
+                )
+                if st.button("Delete document", disabled=not confirm_delete):
+                    delete_response = client.delete(
+                        f"/documents/{delete_options[document_to_delete]}"
+                    )
+                    delete_response.raise_for_status()
+                    st.success(f"Deleted {document_to_delete.split(' · ')[0]}.")
+                    st.rerun()
             else:
                 st.info("No documents uploaded in this API session.")
 
