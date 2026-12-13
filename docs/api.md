@@ -244,3 +244,16 @@ The quality-related fields are operational signals only. Citation presence
 does not establish that a citation supports a claim, and a healthy diagnostic
 status is not a semantic faithfulness judgment. For controlled comparisons,
 use the same question set and document corpus for each configuration.
+
+
+### Evaluate a saved answer trace
+
+`POST /traces/{trace_id}/evaluate` accepts an optional `reference_answer`
+and optional `claim_assessments`. It calculates structural citation metrics,
+lexical reference-answer relevance, and (when supplied) claim-support metrics.
+Reviewed claim assessments must include evidence chunk IDs from that trace.
+The evaluation is saved back into the trace JSON record.
+
+New successful traces persist the generated answer and citation text so that
+they can be reviewed later. Treat the trace directory as sensitive local data.
+Older traces without these fields return a conflict response.
