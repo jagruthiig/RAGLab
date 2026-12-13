@@ -326,6 +326,63 @@ try:
                 st.dataframe(rows, use_container_width=True, hide_index=True)
 
             st.divider()
+            st.subheader("End-to-end answer benchmark")
+            st.caption(
+                "Compare generated answers using the same fixed question set. "
+                "The active generator is reused for every retrieval strategy."
+            )
+            answer_methods = st.multiselect(
+                "Answer benchmark methods", ["bm25", "dense", "hybrid"],
+                default=["bm25", "hybrid"], key="answer_benchmark_methods",
+            )
+            answer_dataset = st.selectbox(
+                "Answer benchmark dataset",
+                ["reference", "answerability"],
+                format_func=lambda value: (
+                    "Reference answers (answer relevance)" if value == "reference"
+                    else "Answerability (abstention)"
+                ),
+                key="answer_benchmark_dataset",
+            )
+            answer_top_k = st.number_input(
+                "Answer benchmark retrieval top-k", min_value=1, max_value=20,
+                value=5, key="answer_benchmark_top_k",
+            )
+            answer_rerank = st.checkbox(
+                "Rerank hybrid candidates for answer benchmark",
+                key="answer_benchmark_rerank",
+            )
+            if st.button(
+                "Run end-to-end answer benchmark",
+                disabled=not answer_methods,
+            ):
+                response = client.post(
+                    "/experiments/generation-run",
+                    json={
+                        "strategies": answer_methods,
+                        "top_k": int(answer_top_k),
+                        "rerank_hybrid": answer_rerank,
+                        "dataset": answer_dataset,
+                    },
+                )
+                response.raise_for_status()
+                st.session_state["generation_benchmark_result"] = response.json()
+                st.success("Answer benchmark completed and saved.")
+
+            answer_result = st.session_state.get("generation_benchmark_result")
+            if answer_result:
+                answer_rows = [
+                    {"Method": name, **details["metrics"]}
+                    for name, details in answer_result["results"].items()
+                ]
+                st.dataframe(answer_rows, use_container_width=True, hide_index=True)
+                st.caption(
+                    f"{answer_result['question_count']} questions · "
+                    f"dataset: {answer_result['dataset']}"
+                )
+                st.info(answer_result["interpretation_note"])
+
+            st.divider()
             st.subheader("Controlled ablation study")
             st.caption(
                 "Change chunking and ranking parameters while keeping the benchmark fixed. "
