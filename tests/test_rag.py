@@ -172,3 +172,24 @@ def test_rag_pipeline_records_latency_when_no_evidence_is_found():
 
     assert response.abstained is True
     assert response.latency_ms >= 0
+
+
+def test_pipeline_trace_records_successful_stages():
+    response = RAGPipeline(
+        FakeRetriever([make_result("c1", "notes.md", "RAG combines retrieval and generation.")]),
+        FakeGenerator(),
+    ).answer("What is RAG?")
+    assert response.trace is not None
+    assert len(response.trace.trace_id) == 32
+    assert [stage.name for stage in response.trace.stages] == [
+        "retrieval", "score_filter", "prompt_construction", "generation"
+    ]
+    assert all(stage.duration_ms >= 0 for stage in response.trace.stages)
+
+
+def test_pipeline_trace_marks_skipped_stages_when_no_evidence():
+    response = RAGPipeline(FakeRetriever([]), FakeGenerator()).answer("Unknown?")
+    assert response.trace is not None
+    assert [stage.status for stage in response.trace.stages] == [
+        "success", "success", "skipped", "skipped"
+    ]
