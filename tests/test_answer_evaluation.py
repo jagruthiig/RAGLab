@@ -1,5 +1,7 @@
 """Tests for structural, reference-based and claim-level answer evaluation."""
 
+import json
+
 import pytest
 
 from raglab.answer_evaluation import (
