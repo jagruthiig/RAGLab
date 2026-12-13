@@ -23,7 +23,13 @@ from raglab.rag import OpenAIChatGenerator, RAGPipeline
 
 pipeline = RAGPipeline(
     BM25Retriever(),
-    OpenAIChatGenerator(model="gpt-4o-mini"),
+    OpenAIChatGenerator(
+        model="gpt-4o-mini",
+        # Supply current provider pricing in USD per million tokens
+        # if you want RAGLab to estimate generation cost.
+        input_cost_per_million_tokens=None,
+        output_cost_per_million_tokens=None,
+    ),
     top_k=5,
 )
 app = create_app(pipeline)
@@ -205,3 +211,23 @@ interval, and a two-sided centered-bootstrap p-value. Positive differences
 favor the second group for higher-is-better metrics. The p-value is an
 approximation, not an exact randomization test; small benchmarks require
 cautious interpretation.
+
+
+## Generation usage and cost
+
+When the provider response includes token usage, `/query` returns
+`generation_usage` with prompt, completion, and total token counts plus the
+provider and model. These counts come from the provider response; RAGLab does
+not approximate them with a generic tokenizer.
+
+Cost is optional and is calculated only when both
+`input_cost_per_million_tokens` and `output_cost_per_million_tokens` are
+configured on `OpenAIChatGenerator`. Supply the current rates for the chosen
+model in USD per million tokens. RAGLab deliberately does not hard-code
+provider prices, which can change and may differ by model or account. The
+result is an estimate based on those configured rates, not an invoice.
+
+The same usage and estimate are persisted in the trace record. The
+`GET /traces` summary aggregates reported tokens and any available cost
+estimates. Generators that implement only `generate(prompt)` remain
+compatible, but report no usage metadata.
