@@ -5,7 +5,6 @@ import json
 from fastapi.testclient import TestClient
 
 from raglab.api import create_app
-from raglab.chunking import Chunk
 from raglab.rag import RAGPipeline
 from raglab.vector_store import SearchResult
 
