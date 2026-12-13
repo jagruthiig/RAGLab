@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -70,6 +71,15 @@ class AbstentionEvaluation:
     abstention_f1: float
     false_answer_rate: float
     false_abstention_rate: float
+
+
+@dataclass(frozen=True, slots=True)
+class RAGRunEvaluation:
+    """Aggregated end-to-end checks for a batch of RAG responses."""
+
+    metrics: Mapping[str, float]
+    per_query: tuple[Mapping[str, object], ...]
+    abstention: AbstentionEvaluation | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -282,6 +292,115 @@ def evaluate_abstention(
         abstention_f1=f1,
         false_answer_rate=fn / unanswerable_count if unanswerable_count else 0.0,
         false_abstention_rate=fp / answerable_count if answerable_count else 0.0,
+    )
+
+
+
+def evaluate_rag_run(
+    responses: Sequence[RAGResponse],
+    *,
+    answerability_cases: Sequence[AnswerabilityCase] | None = None,
+    reference_cases: Sequence[AnswerReferenceCase] = (),
+) -> RAGRunEvaluation:
+    """Evaluate answer structure, lexical relevance, abstention, and latency.
+
+    Semantic faithfulness is deliberately not inferred from token overlap or
+    citation presence; use evaluate_claim_support with reviewed assessments.
+    """
+    if not responses:
+        raise ValueError("responses must contain at least one RAG response")
+
+    reference_by_question: dict[str, AnswerReferenceCase] = {}
+    for case in reference_cases:
+        if case.question in reference_by_question:
+            raise ValueError(f"Duplicate reference question: {case.question}")
+        reference_by_question[case.question] = case
+
+    coverage_values: list[float] = []
+    precision_values: list[float] = []
+    latencies: list[float] = []
+    relevance_values: list[float] = []
+    cited_response_count = 0
+    valid_cited_response_count = 0
+    per_query: list[Mapping[str, object]] = []
+
+    for response in responses:
+        if not isinstance(response.latency_ms, (int, float)):
+            raise ValueError("response latency_ms must be numeric")
+        if (
+            isinstance(response.latency_ms, bool)
+            or not math.isfinite(response.latency_ms)
+            or response.latency_ms < 0
+        ):
+            raise ValueError("response latency_ms must be finite and non-negative")
+
+        answer_metrics = evaluate_answer(response)
+        coverage_values.append(answer_metrics.citation_coverage)
+        precision_values.append(answer_metrics.citation_precision)
+        latencies.append(float(response.latency_ms))
+
+        has_citations = bool(answer_metrics.citation_validation.referenced_labels)
+        if has_citations:
+            cited_response_count += 1
+            if answer_metrics.citation_validation.is_valid:
+                valid_cited_response_count += 1
+
+        relevance_f1: float | None = None
+        reference = reference_by_question.get(response.question)
+        if reference is not None and not response.abstained:
+            relevance_f1 = answer_relevance(
+                response.answer,
+                reference.reference_answer,
+            ).f1
+            relevance_values.append(relevance_f1)
+
+        per_query.append(
+            {
+                "question": response.question,
+                "latency_ms": float(response.latency_ms),
+                "abstained": response.abstained,
+                "citation_coverage": answer_metrics.citation_coverage,
+                "citation_precision": answer_metrics.citation_precision,
+                "citations_valid": answer_metrics.citation_validation.is_valid,
+                "answer_relevance_f1": relevance_f1,
+            }
+        )
+
+    ordered_latencies = sorted(latencies)
+    p95_index = max(0, math.ceil(0.95 * len(ordered_latencies)) - 1)
+    metrics: dict[str, float] = {
+        "citation_coverage_mean": sum(coverage_values) / len(coverage_values),
+        "citation_precision_mean": sum(precision_values) / len(precision_values),
+        "citation_validity_rate": (
+            valid_cited_response_count / cited_response_count
+            if cited_response_count else 0.0
+        ),
+        "mean_latency_ms": sum(latencies) / len(latencies),
+        "p95_latency_ms": ordered_latencies[p95_index],
+    }
+    if relevance_values:
+        metrics["answer_relevance_f1_mean"] = (
+            sum(relevance_values) / len(relevance_values)
+        )
+
+    abstention = None
+    if answerability_cases is not None:
+        abstention = evaluate_abstention(responses, answerability_cases)
+        metrics.update(
+            {
+                "abstention_accuracy": abstention.accuracy,
+                "abstention_precision": abstention.abstention_precision,
+                "abstention_recall": abstention.abstention_recall,
+                "abstention_f1": abstention.abstention_f1,
+                "false_answer_rate": abstention.false_answer_rate,
+                "false_abstention_rate": abstention.false_abstention_rate,
+            }
+        )
+
+    return RAGRunEvaluation(
+        metrics=metrics,
+        per_query=tuple(per_query),
+        abstention=abstention,
     )
 
 
