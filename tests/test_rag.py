@@ -106,7 +106,7 @@ def test_openai_generator_import_is_lazy(monkeypatch) -> None:
     import types
 
     class FakeOpenAI:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, **kwargs):
             self.chat = types.SimpleNamespace(
                 completions=types.SimpleNamespace(
                     create=lambda **kwargs: types.SimpleNamespace(
@@ -254,7 +254,7 @@ def test_openai_generator_returns_provider_usage_and_estimated_cost(monkeypatch)
     import types
 
     class FakeOpenAI:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, **kwargs):
             self.chat = types.SimpleNamespace(
                 completions=types.SimpleNamespace(
                     create=lambda **kwargs: types.SimpleNamespace(
@@ -297,7 +297,7 @@ def test_openai_generator_leaves_cost_unavailable_without_configured_rates(monke
     import types
 
     class FakeOpenAI:
-        def __init__(self, api_key=None):
+        def __init__(self, api_key=None, **kwargs):
             self.chat = types.SimpleNamespace(
                 completions=types.SimpleNamespace(
                     create=lambda **kwargs: types.SimpleNamespace(
