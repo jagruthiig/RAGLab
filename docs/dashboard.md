@@ -108,3 +108,10 @@ paired questions. This keeps repeated calls for one question from being
 mistaken for independent questions. The current benchmark is small, so use
 the statistics as exploratory evidence rather than a final significance
 claim.
+
+
+## Response-level diagnostics
+
+The Ask tab displays deterministic diagnostics returned with each query. Checks include empty retrieval, abstention despite retrieved evidence, answers without citations, invalid or unused citation labels, and pipeline latency above the library threshold. Findings are observable symptoms, not proof of root cause. Semantic claim verdicts can be passed to `diagnose_response` separately; the online query endpoint does not call an LLM judge automatically.
+
+The status is `healthy` when no checks fire, `needs_review` for warning-only findings, and `failed` when an error-level finding is present. Healthy means only that these checks found no issue.
