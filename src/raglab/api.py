@@ -443,15 +443,16 @@ def create_app(
                 raise HTTPException(status_code=404, detail="One or more selected documents were not found.")
             if not selected_ids:
                 raise HTTPException(status_code=422, detail="Select at least one document.")
-            selected_sources = {
-                app.state.documents[doc_id].filename for doc_id in selected_ids
-            }
+            selected_document_ids = set(selected_ids)
+
             class SelectedDocumentRetriever:
                 def retrieve(self, query, *, top_k=5):
-                    candidates = active.retriever.retrieve(query, top_k=max(top_k, len(app.state.chunks)))
+                    candidates = active.retriever.retrieve(
+                        query, top_k=max(top_k, len(app.state.chunks))
+                    )
                     return [
                         item for item in candidates
-                        if item.chunk.metadata.get("source", "unknown") in selected_sources
+                        if item.chunk.document_id in selected_document_ids
                     ][:top_k]
             scoped_pipeline = RAGPipeline(
                 SelectedDocumentRetriever(), active.generator,
