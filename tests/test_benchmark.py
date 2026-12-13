@@ -311,6 +311,6 @@ def test_repository_benchmark_dataset_passes_validation():
 
     assert len(documents) == 8
     assert report["case_count"] == 13
-    assert report["passage_judgment_count"] == 13
+    assert report["passage_judgment_count"] == 14
     assert report["split_counts"]["development"] == 13
     assert report["has_held_out_test_split"] is False
