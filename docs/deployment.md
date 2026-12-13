@@ -99,6 +99,40 @@ The container runs as an unprivileged user. The default image includes the API,
 dashboard, and OpenAI client; dense retrieval and cross-encoder reranking need
 the optional embeddings dependencies and model storage/network planning.
 
+
+## Backup and restore
+
+Compose mounts a separate persistent volume at /app/backups. Create a ZIP
+snapshot of uploaded source files, experiment records, and traces with:
+
+```powershell
+docker compose exec api python scripts/backup_data.py --upload-dir /app/data/uploads --experiment-dir /app/reports/experiments --output-dir /app/backups
+```
+
+List archives with:
+
+```powershell
+docker compose exec api ls -lh /app/backups
+```
+
+Copy an archive out of the container with Docker Desktop or the Docker CLI,
+and store an off-host copy. A backup kept only in the same Docker host is not
+a disaster-recovery plan.
+
+To restore an archive, stop the API first so it cannot serve a stale in-memory
+index. Copy the archive into /app/backups, then run:
+
+```powershell
+docker compose stop api
+docker compose run --no-deps --entrypoint python api scripts/restore_data.py /app/backups/backup.zip --upload-dir /app/data/uploads --experiment-dir /app/reports/experiments
+docker compose up -d api
+```
+
+Restoration refuses to overwrite existing files unless --overwrite is passed.
+The restore utility rejects path traversal and symbolic-link entries. Take a
+fresh backup before any restore, and verify the restored document list and
+queries after the API has rebuilt its index.
+
 ## Before public deployment
 
 - Configure a real retriever and generator in an application entry point.
