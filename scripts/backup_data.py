@@ -33,7 +33,7 @@ def create_backup(
                 if not root.exists():
                     continue
                 for path in sorted(root.rglob("*")):
-                    if path.is_file() and not path.name.startswith("."):
+                    if path.is_file() and not path.is_symlink() and not path.name.startswith("."):
                         archive.write(path, Path(label) / path.relative_to(root))
         os.replace(temporary, target)
     finally:
