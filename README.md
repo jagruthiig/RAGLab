@@ -271,3 +271,8 @@ retrieval benchmark runs, generated-answer benchmark runs, and manually reviewed
 query traces into one configuration-level report. Retrieval and generation
 metrics are kept separate when their evaluation datasets differ. See
 [docs/api.md](docs/api.md) and [docs/dashboard.md](docs/dashboard.md).
+
+
+## Configuration recommendations
+
+The unified experiment report can feed a multi-objective shortlist through `POST /experiments/recommend-complete`. Set hard minimums for retrieval quality, answer relevance, and manually reviewed faithfulness, plus ceilings for generation latency and per-question cost. RAGLab reports eligible configurations and a Pareto-efficient subset rather than hiding trade-offs in a weighted score. Missing measurements fail a requested constraint. The shortlist is only meaningful when benchmark, corpus, generator, prompt, and runtime conditions are comparable.
