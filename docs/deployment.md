@@ -33,20 +33,19 @@ The API also reads these settings directly from its process environment when
 created with the default `create_app()` arguments. Explicit arguments passed to
 `create_app()` take precedence over environment defaults.
 
-## Important current limitation
+## Local pipeline and restart recovery
 
-The container starts the HTTP API and dashboard, but the module-level API app is
-created without a retrieval pipeline or text generator. Therefore /ready means
-the HTTP service is responsive; it does **not** mean document Q&A is configured.
-The health payload exposes `pipeline_configured` and
-`query_service_available`. Query and upload endpoints return a service-unavailable
-response until an application supplies a configured `RAGPipeline`. This setup is
-useful for packaging and API/benchmark exploration, not a claim of a fully
-configured production inference deployment.
+The Compose configuration enables a no-paid-API local pipeline by default:
 
-The current index is in memory. Uploaded files persist in the volume, but the
-index is not automatically rebuilt after a container restart. Re-indexing and
-persistent vector storage remain separate work.
+- Retrieval: BM25 keyword ranking.
+- Generation: a deliberately simple extractive baseline that returns the first retrieved evidence passage with its citation label.
+- Embeddings/model downloads: not required.
+
+This baseline proves the ingestion, retrieval, citation, and persistence path works end to end. It is **not** an LLM and does not synthesize or paraphrase an answer. Use it as a local smoke-test mode, not as a measure of generative answer quality.
+
+The API stores each uploaded document and a small sidecar JSON file containing its original filename. When a pipeline is configured, application startup scans the upload directory, reloads supported .txt and .md files, recreates chunks using the configured chunk size/overlap, and adds them to the in-memory retriever. The document files remain the source of truth; the index is rebuilt rather than serialized.
+
+Set RAGLAB_ENABLE_DEFAULT_PIPELINE=false to start the API without the built-in pipeline. The Python create_app() default remains disabled so tests and custom applications can inject their own pipeline. Docker Compose defaults it to true. The built-in factory currently supports RAGLAB_RETRIEVAL_STRATEGY=bm25 and RAGLAB_TOP_K only; dense and hybrid startup require an embedding model and are not silently enabled.
 
 ## Before public deployment
 
