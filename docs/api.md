@@ -43,7 +43,7 @@ uvicorn serve:app --reload
 | GET | `/health` | API and document-count status |
 | GET | `/documents` | List documents uploaded in this process |
 | POST | `/documents/upload` | Upload and index UTF-8 .txt/.md |
-| POST | `/query` | Ask a question and return citations |
+| POST | `/query` | Ask a question and return citations plus pipeline latency |
 | GET | `/retrieval/config` | Read active retrieval settings |
 | PUT | `/retrieval/config` | Rebuild uploaded corpus with BM25, dense, or hybrid |
 | POST | `/experiments/run` | Run selected methods on the fixed benchmark |
@@ -54,7 +54,7 @@ uvicorn serve:app --reload
 | POST | `/experiments/recommend` | Rank saved runs by a selected quality metric and latency |
 | POST | `/experiments/repeat` | Repeat one configuration with warm-ups and latency/metric distributions |
 
-Open `http://127.0.0.1:8000/docs` for interactive API documentation.
+The `/query` response includes `latency_ms`, measuring retrieval, evidence preparation, and generation inside the RAG pipeline. It does not include the complete HTTP round trip. Open `http://127.0.0.1:8000/docs` for interactive API documentation.
 
 ## Retrieval configuration example
 
