@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal, Protocol
+from collections.abc import Mapping
 from uuid import uuid4
 
 from raglab.vector_store import SearchResult
@@ -32,6 +33,7 @@ class TraceStage:
     name: str
     duration_ms: float
     status: Literal['success', 'skipped'] = 'success'
+    details: Mapping[str, object] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,8 +90,19 @@ class RAGPipeline:
         stages: list[TraceStage] = []
 
         stage_started = perf_counter()
-        results: list[SearchResult] = self.retriever.retrieve(question, top_k=self.top_k)
-        stages.append(TraceStage('retrieval', (perf_counter() - stage_started) * 1000))
+        traced_retrieve = getattr(self.retriever, "retrieve_with_trace", None)
+        if callable(traced_retrieve):
+            results, retrieval_details = traced_retrieve(question, top_k=self.top_k)
+        else:
+            results = self.retriever.retrieve(question, top_k=self.top_k)
+            retrieval_details = {"strategy": type(self.retriever).__name__}
+        stages.append(TraceStage(
+            "retrieval", (perf_counter() - stage_started) * 1000,
+            details={"strategy": type(self.retriever).__name__,
+                     "requested_top_k": self.top_k,
+                     "returned_count": len(results),
+                     **retrieval_details},
+        ))
 
         stage_started = perf_counter()
         if self.min_score is not None:
