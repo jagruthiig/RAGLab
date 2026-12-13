@@ -235,3 +235,8 @@ retrieval strategy, top-k, and reranking setting. Retrieval and generation
 metrics are intentionally displayed separately: they may use different
 benchmark question sets and relevance labels. Reviewed faithfulness appears
 only when a trace has a manually submitted claim assessment.
+
+
+## End-to-end configuration recommendations
+
+The unified report panel can build a recommendation shortlist from saved benchmark and trace evidence. Set an answer-quality objective and optional reviewed-faithfulness, latency, and per-question cost ceilings. The dashboard displays eligible configurations, the Pareto-efficient subset, and exclusion counts. Missing measurements fail a requested constraint rather than being treated as a pass. Reviewed faithfulness depends on human claim labels; it is not generated automatically.
