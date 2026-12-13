@@ -10,7 +10,7 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY data/benchmark ./data/benchmark
 
-RUN pip install --upgrade pip && pip install ".[api,dashboard]"
+RUN pip install --upgrade pip && pip install -e ".[api,dashboard]"
 
 EXPOSE 8000
 
