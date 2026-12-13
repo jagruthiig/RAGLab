@@ -7,6 +7,7 @@ from raglab.benchmark import (
     load_benchmark_cases,
     load_passage_benchmark_cases,
     load_source_benchmark_cases,
+    validate_benchmark_dataset,
 )
 from raglab.bm25 import BM25Retriever
 from raglab.chunking import chunk_document
@@ -29,6 +30,12 @@ RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 def main() -> None:
     documents = load_directory(DATA_DIR)
+    validation = validate_benchmark_dataset(CASES_FILE, documents)
+    print(
+        f"Validated benchmark: {validation['case_count']} cases, "
+        f"{validation['passage_judgment_count']} passage judgments, "
+        f"splits={validation['split_counts']}"
+    )
     chunks = [
         chunk
         for document in documents
