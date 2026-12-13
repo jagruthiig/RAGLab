@@ -181,3 +181,27 @@ nearest-rank p95 for each shared metric. Query latency is summarized across
 all measured queries. Repetitions are limited to 10 and warm-up passes to 3.
 The seed is recorded, not globally applied; it does not guarantee deterministic
 execution across models or hardware.
+
+
+## Statistically compare repeated-run groups
+
+`POST /experiments/statistical-compare` compares the same benchmark questions
+across two repeated-run groups:
+
+```json
+{
+  "first_group_id": "baseline-group-id",
+  "second_group_id": "candidate-group-id",
+  "metric": "recall@3",
+  "bootstrap_samples": 5000,
+  "seed": 42
+}
+```
+
+Each group needs at least two saved repetitions. The endpoint averages each
+question's metric within each group, then bootstraps paired question-level
+differences. It returns the mean difference, a 95% percentile confidence
+interval, and a two-sided centered-bootstrap p-value. Positive differences
+favor the second group for higher-is-better metrics. The p-value is an
+approximation, not an exact randomization test; small benchmarks require
+cautious interpretation.
