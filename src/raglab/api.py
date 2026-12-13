@@ -267,6 +267,11 @@ def create_app(
                 DiagnosticOutput(**item)
                 for item in diagnose_response(response).to_dict()["diagnostics"]
             ],
+            trace_id=response.trace.trace_id if response.trace else "",
+            stages=[
+                TraceStageOutput(name=stage.name, duration_ms=stage.duration_ms, status=stage.status)
+                for stage in (response.trace.stages if response.trace else ())
+            ],
         )
 
     @app.get("/traces/{trace_id}")
