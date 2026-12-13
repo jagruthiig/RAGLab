@@ -568,3 +568,96 @@ def test_trace_tradeoffs_endpoint_validates_limit(tmp_path):
     client, _ = make_client(tmp_path)
     response = client.get("/traces/tradeoffs", params={"limit": 0})
     assert response.status_code == 422
+
+
+def test_trace_answer_evaluation_persists_reference_and_reviewed_grounding(tmp_path):
+    from raglab.rag import GenerationResult, GenerationUsage
+
+    class UsageGenerator:
+        def generate(self, prompt):
+            return "RAG combines retrieval and generation [S1]."
+
+        def generate_with_usage(self, prompt):
+            return GenerationResult(
+                text="RAG combines retrieval and generation [S1].",
+                usage=GenerationUsage(
+                    prompt_tokens=50,
+                    completion_tokens=10,
+                    total_tokens=60,
+                    provider="test",
+                    model="test-model",
+                    estimated_cost_usd=0.002,
+                ),
+            )
+
+    retriever = FakeRetriever()
+    app = create_app(
+        RAGPipeline(retriever, UsageGenerator()),
+        upload_dir=tmp_path / "uploads",
+        trace_dir=tmp_path / "traces",
+        chunk_size=100,
+    )
+    client = TestClient(app)
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    query = client.post("/query", json={"question": "What does RAG combine?"})
+    assert query.status_code == 200
+    trace_id = query.json()["trace_id"]
+    chunk_id = query.json()["citations"][0]["chunk_id"]
+
+    evaluated = client.post(
+        f"/traces/{trace_id}/evaluate",
+        json={
+            "reference_answer": "RAG combines retrieval and generation.",
+            "claim_assessments": [
+                {
+                    "claim": "RAG combines retrieval and generation.",
+                    "is_supported": True,
+                    "evidence_chunk_ids": [chunk_id],
+                }
+            ],
+        },
+    )
+    assert evaluated.status_code == 200
+    result = evaluated.json()["answer_evaluation"]
+    assert result["citation_validity"] is True
+    assert result["answer_relevance"]["f1"] > 0.9
+    assert result["claim_grounding"]["faithfulness"] == 1.0
+    assert result["estimated_cost_usd"] == 0.002
+    assert result["cost_per_supported_claim_usd"] == 0.002
+
+    persisted = client.get(f"/traces/{trace_id}").json()
+    assert persisted["answer_evaluation"] == result
+    assert persisted["answer"] == "RAG combines retrieval and generation [S1]."
+
+
+def test_trace_answer_evaluation_rejects_unknown_trace_and_invalid_evidence(tmp_path):
+    client, retriever = make_client(tmp_path)
+    assert client.post(
+        f"/traces/{'a' * 32}/evaluate", json={}
+    ).status_code == 404
+
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    query = client.post("/query", json={"question": "What does RAG combine?"})
+    trace_id = query.json()["trace_id"]
+    response = client.post(
+        f"/traces/{trace_id}/evaluate",
+        json={
+            "claim_assessments": [
+                {
+                    "claim": "Unsupported evidence reference.",
+                    "is_supported": True,
+                    "evidence_chunk_ids": ["not-a-real-chunk"],
+                }
+            ]
+        },
+    )
+    assert response.status_code == 200
+    grounding = response.json()["answer_evaluation"]["claim_grounding"]
+    assert grounding["faithfulness"] == 0.0
+    assert grounding["invalid_evidence_claims"] == ["Unsupported evidence reference."]
