@@ -42,3 +42,18 @@ def test_settings_reject_unsupported_default_retrieval_strategy(monkeypatch):
     monkeypatch.setenv("RAGLAB_RETRIEVAL_STRATEGY", "dense")
     with pytest.raises(ValueError, match="only bm25"):
         RuntimeSettings.from_env()
+
+
+def test_settings_reject_missing_required_api_key(monkeypatch):
+    monkeypatch.setenv("RAGLAB_REQUIRE_API_KEY", "true")
+    monkeypatch.delenv("RAGLAB_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="RAGLAB_API_KEY is required"):
+        RuntimeSettings.from_env()
+
+
+def test_settings_accept_openai_provider(monkeypatch):
+    monkeypatch.setenv("RAGLAB_GENERATOR", "openai")
+    monkeypatch.setenv("RAGLAB_OPENAI_MODEL", "gpt-4o-mini")
+    settings = RuntimeSettings.from_env()
+    assert settings.generator_provider == "openai"
+    assert settings.openai_model == "gpt-4o-mini"
