@@ -68,7 +68,7 @@ def build_unified_report(
                 "configuration": dict(config),
                 "retrieval_runs": [],
                 "generation_runs": [],
-                "reviewed_trace_count": 0,
+                "evaluated_trace_count": 0,
                 "reviewed_answer_relevance_f1": [],
                 "reviewed_faithfulness": [],
                 "reviewed_cost_per_supported_claim_usd": [],
@@ -108,7 +108,7 @@ def build_unified_report(
         if not isinstance(evaluation, Mapping):
             continue
         group = group_for(_configuration(record))
-        group["reviewed_trace_count"] += 1
+        group["evaluated_trace_count"] += 1
         relevance = evaluation.get("answer_relevance")
         if isinstance(relevance, Mapping):
             value = _finite_number(relevance.get("f1"))
@@ -141,7 +141,7 @@ def build_unified_report(
 
     rows.sort(key=lambda row: (
         str(row["configuration"].get("strategy", "")),
-        row["configuration"].get("top_k", 0),
+        str(row["configuration"].get("top_k", "")),
         bool(row["configuration"].get("rerank", False)),
     ))
     return {
@@ -149,7 +149,7 @@ def build_unified_report(
         "configuration_count": len(rows),
         "retrieval_run_count": sum(row["retrieval_run_count"] for row in rows),
         "generation_run_count": sum(row["generation_run_count"] for row in rows),
-        "reviewed_trace_count": sum(row["reviewed_trace_count"] for row in rows),
+        "evaluated_trace_count": sum(row["evaluated_trace_count"] for row in rows),
         "interpretation_notes": [
             "Retrieval and generation metrics are displayed in separate sections because their benchmark questions and labels may differ.",
             "Configurations are matched on strategy, top_k, and rerank; other settings may still differ and should be checked in the saved run records.",
