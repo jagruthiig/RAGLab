@@ -12,11 +12,12 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 COPY streamlit_app.py ./streamlit_app.py
+COPY scripts ./scripts
 COPY data/benchmark ./data/benchmark
 
 RUN pip install -e ".[api,dashboard,generation]" \
     && useradd --create-home --uid 10001 raglab \
-    && mkdir -p /app/data/uploads /app/reports/experiments \
+    && mkdir -p /app/data/uploads /app/reports/experiments /app/backups \
     && chown -R raglab:raglab /app /home/raglab
 
 USER 10001:10001
