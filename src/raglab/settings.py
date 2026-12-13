@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -30,8 +30,8 @@ class RuntimeSettings:
     enable_default_pipeline: bool = False
     generator_provider: str = "extractive"
     openai_model: str = "gpt-4o-mini"
-    api_key: str | None = None
-    openai_api_key: str | None = None
+    api_key: str | None = field(default=None, repr=False)
+    openai_api_key: str | None = field(default=None, repr=False)
     require_api_key: bool = False
 
     def __post_init__(self) -> None:
