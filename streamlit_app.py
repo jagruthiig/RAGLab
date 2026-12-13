@@ -103,7 +103,7 @@ try:
                     st.caption("This generator did not report token usage.")
                 if answer.get("trace_id"):
                     with st.expander(f"Pipeline trace · {answer['trace_id'][:8]}"):
-                        st.dataframe(answer.get("stages", []), use_container_width=True, hide_index=True)
+                        st.dataframe(answer.get("stages", []), width="stretch", hide_index=True)
                         retrieval_stage = next(
                             (stage for stage in answer.get("stages", []) if stage.get("name") == "retrieval"),
                             None,
@@ -135,7 +135,7 @@ try:
             if stage_summary:
                 st.dataframe(
                     [{"stage": name, **values} for name, values in stage_summary.items()],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             st.subheader("Cost, latency and answer-signal trade-offs")
@@ -169,7 +169,7 @@ try:
                         }
                         for item in tradeoff_groups
                     ],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             else:
@@ -192,7 +192,7 @@ try:
                         "latency_ms": item.get("latency_ms"),
                         "timestamp": item.get("timestamp"),
                     } for item in visible_traces],
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True,
                 )
             else:
@@ -273,7 +273,7 @@ try:
             response.raise_for_status()
             documents = response.json()
             if documents:
-                st.dataframe(documents, use_container_width=True, hide_index=True)
+                st.dataframe(documents, width="stretch", hide_index=True)
             else:
                 st.info("No documents uploaded in this API session.")
 
@@ -332,7 +332,7 @@ try:
                     {"Method": name, **details["metrics"]}
                     for name, details in result["results"].items()
                 ]
-                st.dataframe(rows, use_container_width=True, hide_index=True)
+                st.dataframe(rows, width="stretch", hide_index=True)
 
             st.divider()
             st.subheader("End-to-end answer benchmark")
@@ -384,7 +384,7 @@ try:
                     {"Method": name, **details["metrics"]}
                     for name, details in answer_result["results"].items()
                 ]
-                st.dataframe(answer_rows, use_container_width=True, hide_index=True)
+                st.dataframe(answer_rows, width="stretch", hide_index=True)
                 st.caption(
                     f"{answer_result['question_count']} questions · "
                     f"dataset: {answer_result['dataset']}"
@@ -422,7 +422,7 @@ try:
                             st.dataframe(
                                 [{"Run": run["name"], **run["metrics"]}
                                  for run in row["retrieval_runs"]],
-                                use_container_width=True, hide_index=True,
+                                width="stretch", hide_index=True,
                             )
                         else:
                             st.caption("No retrieval benchmark runs for this configuration.")
@@ -431,7 +431,7 @@ try:
                             st.dataframe(
                                 [{"Run": run["name"], **run["metrics"]}
                                  for run in row["generation_runs"]],
-                                use_container_width=True, hide_index=True,
+                                width="stretch", hide_index=True,
                             )
                         else:
                             st.caption("No answer benchmark runs for this configuration.")
@@ -500,9 +500,9 @@ try:
                     f"optimized on {complete_recs['quality_metric']}"
                 )
                 if complete_recs["configurations"]:
-                    st.dataframe(complete_recs["configurations"], use_container_width=True, hide_index=True)
+                    st.dataframe(complete_recs["configurations"], width="stretch", hide_index=True)
                     st.write("Pareto-efficient shortlist")
-                    st.dataframe(complete_recs["pareto_frontier"], use_container_width=True, hide_index=True)
+                    st.dataframe(complete_recs["pareto_frontier"], width="stretch", hide_index=True)
                 else:
                     st.info("No configuration met the selected evidence and constraints.")
                 st.write("Excluded configurations")
@@ -572,7 +572,7 @@ try:
                 st.dataframe(
                     [{"Configuration": item["name"], **item["metrics"]}
                      for item in ablation_result["results"]],
-                    use_container_width=True, hide_index=True,
+                    width="stretch", hide_index=True,
                 )
                 st.info(ablation_result["ground_truth_note"])
 
@@ -629,7 +629,7 @@ try:
                           "Mean latency (ms)": item["mean_latency_ms"],
                           "Configuration": item["config"]}
                          for item in recommendations["pareto_frontier"]],
-                        use_container_width=True, hide_index=True,
+                        width="stretch", hide_index=True,
                     )
                     st.info(recommendations["note"])
                 else:
@@ -697,7 +697,7 @@ try:
                     {"Metric": metric, **stats}
                     for metric, stats in repeated["summary"].items()
                 ]
-                st.dataframe(summary_rows, use_container_width=True, hide_index=True)
+                st.dataframe(summary_rows, width="stretch", hide_index=True)
                 st.write("Query latency distribution (ms)")
                 st.json(repeated["query_latency_ms"])
                 st.caption("Run IDs: " + ", ".join(repeated["run_ids"]))
@@ -714,7 +714,7 @@ try:
                     [{"Run": item["run_id"], "Name": item["name"],
                       "Created": item["created_at"], **item["metrics"]}
                      for item in history],
-                    use_container_width=True, hide_index=True,
+                    width="stretch", hide_index=True,
                 )
 
 
@@ -892,7 +892,7 @@ try:
                         ]
                         if metric_rows:
                             st.dataframe(
-                                metric_rows, use_container_width=True, hide_index=True
+                                metric_rows, width="stretch", hide_index=True
                             )
                             metric_names = [row["Metric"] for row in metric_rows]
                             chart_metric = st.selectbox(
@@ -917,14 +917,14 @@ try:
                               "Baseline latency (ms)": row["first_latency_ms"],
                               "Compared latency (ms)": row["second_latency_ms"]}
                              for row in comparison["query_comparison"]],
-                            use_container_width=True, hide_index=True,
+                            width="stretch", hide_index=True,
                         )
 
                         st.write("Observed configuration attribution")
                         attribution = comparison.get("attribution", {})
                         config_changes = attribution.get("configuration_changes", [])
                         if config_changes:
-                            st.dataframe(config_changes, use_container_width=True, hide_index=True)
+                            st.dataframe(config_changes, width="stretch", hide_index=True)
                         else:
                             st.caption("The recorded configurations are identical.")
                         st.write("Per-question outcome changes")
@@ -938,7 +938,7 @@ try:
                                   "Missed relevant chunks (before → after)":
                                       f"{row['first_missed_count']} → {row['second_missed_count']}"}
                                  for row in outcome_rows],
-                                use_container_width=True, hide_index=True,
+                                width="stretch", hide_index=True,
                             )
                         st.info(attribution.get("interpretation_note", ""))
                 else:
