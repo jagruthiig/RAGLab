@@ -18,6 +18,8 @@ I'm starting with the basics instead of relying on a large RAG framework. That m
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
 - Keep each result linked to its original document and source.
 - Generate evidence-grounded answers with source labels using an optional language-model adapter.
+- Review saved answers against reference answers and manually reviewed claim support, with evaluation results attached to query traces.
+
 - Check whether generated citation labels refer to retrieved evidence.
 - Calculate basic citation precision and sentence-level citation coverage.
 
