@@ -18,7 +18,7 @@ COPY data/benchmark ./data/benchmark
 RUN pip install -e ".[api,dashboard,generation]" \
     && useradd --create-home --uid 10001 raglab \
     && mkdir -p /app/data/uploads /app/reports/experiments /app/backups \
-    && chown -R raglab:raglab /app /home/raglab
+    && chown -R raglab:raglab /app/data /app/reports /app/backups /home/raglab
 
 USER 10001:10001
 
