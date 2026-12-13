@@ -92,7 +92,11 @@ class RAGPipeline:
             for index, result in enumerate(results, start=1)
         )
         prompt = build_grounded_prompt(question, citations)
-        answer = self.generator.generate(prompt).strip()
+        generated = self.generator.generate(prompt).strip()
+        if not generated:
+            raise ValueError("The text generator returned an empty answer")
+        abstained = generated.startswith("[ABSTAIN]")
+        answer = generated.removeprefix("[ABSTAIN]").strip() if abstained else generated
         if not answer:
             raise ValueError("The text generator returned an empty answer")
 
@@ -101,7 +105,7 @@ class RAGPipeline:
             answer=answer,
             citations=citations,
             retrieved=tuple(results),
-            abstained=False,
+            abstained=abstained,
         )
 
 
@@ -123,8 +127,10 @@ def build_grounded_prompt(
         "You are answering a question using only the evidence below.\n"
         "Rules:\n"
         "- Use only facts supported by the supplied evidence.\n"
-        "- If the evidence does not answer the question, say that the documents "
-        "do not contain enough information.\n"
+        "- If the evidence does not answer the question, begin your response "
+        "with the exact marker [ABSTAIN], then briefly say the documents do not "
+        "contain enough information. Do not use this marker for an answer "
+        "supported by the evidence.\n"
         "- Cite supporting evidence inline using its exact label, such as [S1].\n"
         "- Do not invent sources, facts, or citation labels.\n"
         "- Be concise and distinguish evidence from uncertainty.\n\n"
