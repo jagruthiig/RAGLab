@@ -691,3 +691,45 @@ def test_generation_benchmark_requires_configured_pipeline(tmp_path):
     client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
     response = client.post("/experiments/generation-run", json={"strategies": ["bm25"]})
     assert response.status_code == 503
+
+
+
+def test_unified_experiment_report_endpoint_combines_saved_records(tmp_path):
+    from raglab.observability import save_trace
+
+    experiment_dir = tmp_path / "experiments"
+    generation_dir = experiment_dir / "generation"
+    generation_dir.mkdir(parents=True)
+    config = {"strategy": "bm25", "top_k": 5, "rerank": False}
+    retrieval_id = "1" * 32
+    (experiment_dir / f"{retrieval_id}.json").write_text(json.dumps({
+        "run_id": retrieval_id, "name": "bm25", "config": config,
+        "metrics": {"recall@5": 0.8}, "query_results": [{"query": "q"}],
+    }), encoding="utf-8")
+    (generation_dir / "generation.json").write_text(json.dumps({
+        "run_id": "generation-1", "name": "bm25", "configuration": config,
+        "benchmark_id": "benchmark-1", "question_count": 8,
+        "metrics": {"answer_relevance_f1_mean": 0.7},
+    }), encoding="utf-8")
+    trace_dir = tmp_path / "traces"
+    save_trace({
+        "trace_id": "2" * 32, "configuration": config, "status": "success",
+        "answer_evaluation": {
+            "claim_grounding": {"faithfulness": 1.0},
+            "answer_relevance": {"f1": 0.9},
+        },
+    }, trace_dir)
+
+    client = TestClient(create_app(
+        experiment_dir=experiment_dir,
+        trace_dir=trace_dir,
+    ))
+    response = client.get("/experiments/report")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["configuration_count"] == 1
+    row = report["configurations"][0]
+    assert row["retrieval_run_count"] == 1
+    assert row["generation_run_count"] == 1
+    assert row["mean_reviewed_faithfulness"] == 1.0
+    assert row["mean_reviewed_answer_relevance_f1"] == 0.9
