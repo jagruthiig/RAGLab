@@ -193,3 +193,24 @@ def test_pipeline_trace_marks_skipped_stages_when_no_evidence():
     assert [stage.status for stage in response.trace.stages] == [
         "success", "success", "skipped", "skipped"
     ]
+
+
+def test_pipeline_trace_preserves_retriever_execution_details():
+    class TracedRetriever(FakeRetriever):
+        def retrieve_with_trace(self, query, *, top_k=5):
+            return self.retrieve(query, top_k=top_k), {
+                "query_embedding_ms": 1.25,
+                "index_size": 12,
+                "returned_count": 1,
+            }
+
+    pipeline = RAGPipeline(
+        TracedRetriever([make_result("c1", "notes.md", "RAG combines retrieval and generation.")]),
+        FakeGenerator(),
+    )
+    response = pipeline.answer("What does RAG combine?")
+    retrieval_stage = response.trace.stages[0]
+
+    assert retrieval_stage.details["query_embedding_ms"] == 1.25
+    assert retrieval_stage.details["index_size"] == 12
+    assert retrieval_stage.details["returned_count"] == 1
