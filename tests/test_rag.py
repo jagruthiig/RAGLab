@@ -214,3 +214,113 @@ def test_pipeline_trace_preserves_retriever_execution_details():
     assert retrieval_stage.details["query_embedding_ms"] == 1.25
     assert retrieval_stage.details["index_size"] == 12
     assert retrieval_stage.details["returned_count"] == 1
+
+
+def test_pipeline_captures_generator_usage_in_response_and_trace():
+    from raglab.rag import GenerationResult, GenerationUsage
+
+    class UsageGenerator:
+        def generate(self, prompt):
+            return "Generated answer [S1]."
+
+        def generate_with_usage(self, prompt):
+            return GenerationResult(
+                text="Generated answer [S1].",
+                usage=GenerationUsage(
+                    prompt_tokens=120,
+                    completion_tokens=18,
+                    total_tokens=138,
+                    provider="openai",
+                    model="test-model",
+                    estimated_cost_usd=0.000042,
+                ),
+            )
+
+    response = RAGPipeline(
+        FakeRetriever([make_result("c1", "notes.md", "Evidence.")]),
+        UsageGenerator(),
+    ).answer("Question?")
+
+    assert response.generation_usage.prompt_tokens == 120
+    assert response.generation_usage.total_tokens == 138
+    generation_stage = response.trace.stages[-1]
+    assert generation_stage.name == "generation"
+    assert generation_stage.details["prompt_tokens"] == 120
+    assert generation_stage.details["estimated_cost_usd"] == 0.000042
+
+
+def test_openai_generator_returns_provider_usage_and_estimated_cost(monkeypatch):
+    import sys
+    import types
+
+    class FakeOpenAI:
+        def __init__(self, api_key=None):
+            self.chat = types.SimpleNamespace(
+                completions=types.SimpleNamespace(
+                    create=lambda **kwargs: types.SimpleNamespace(
+                        choices=[
+                            types.SimpleNamespace(
+                                message=types.SimpleNamespace(content="Generated [S1].")
+                            )
+                        ],
+                        usage=types.SimpleNamespace(
+                            prompt_tokens=1000,
+                            completion_tokens=200,
+                            total_tokens=1200,
+                        ),
+                    )
+                )
+            )
+
+    module = types.ModuleType("openai")
+    module.OpenAI = FakeOpenAI
+    monkeypatch.setitem(sys.modules, "openai", module)
+
+    from raglab.rag import OpenAIChatGenerator
+
+    generator = OpenAIChatGenerator(
+        model="test-model",
+        api_key="test-key",
+        input_cost_per_million_tokens=0.15,
+        output_cost_per_million_tokens=0.60,
+    )
+    result = generator.generate_with_usage("prompt")
+    assert result.text == "Generated [S1]."
+    assert result.usage.prompt_tokens == 1000
+    assert result.usage.completion_tokens == 200
+    assert result.usage.total_tokens == 1200
+    assert result.usage.estimated_cost_usd == 0.00027
+
+
+def test_openai_generator_leaves_cost_unavailable_without_configured_rates(monkeypatch):
+    import sys
+    import types
+
+    class FakeOpenAI:
+        def __init__(self, api_key=None):
+            self.chat = types.SimpleNamespace(
+                completions=types.SimpleNamespace(
+                    create=lambda **kwargs: types.SimpleNamespace(
+                        choices=[
+                            types.SimpleNamespace(
+                                message=types.SimpleNamespace(content="Answer.")
+                            )
+                        ],
+                        usage=types.SimpleNamespace(
+                            prompt_tokens=10,
+                            completion_tokens=5,
+                            total_tokens=15,
+                        ),
+                    )
+                )
+            )
+
+    module = types.ModuleType("openai")
+    module.OpenAI = FakeOpenAI
+    monkeypatch.setitem(sys.modules, "openai", module)
+
+    from raglab.rag import OpenAIChatGenerator
+
+    usage = OpenAIChatGenerator(api_key="test").generate_with_usage("prompt").usage
+    assert usage.prompt_tokens == 10
+    assert usage.estimated_cost_usd is None
