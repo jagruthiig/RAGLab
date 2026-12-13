@@ -104,3 +104,17 @@ def test_top_k_must_be_positive() -> None:
 
     with pytest.raises(ValueError, match="top_k"):
         retriever.retrieve("query", top_k=0)
+
+
+def test_hybrid_trace_reports_component_counts_and_fusion() -> None:
+    dense = FakeRetriever([make_result("shared"), make_result("dense")])
+    keyword = FakeRetriever([make_result("shared"), make_result("keyword")])
+    retriever = HybridRetriever(dense, keyword, rrf_k=40)
+
+    results, details = retriever.retrieve_with_trace("query", top_k=3)
+
+    assert len(results) == 3
+    assert details["rrf_k"] == 40
+    assert details["component_result_counts"] == {"dense": 2, "bm25": 2}
+    assert details["unique_fused_candidates"] == 3
+    assert details["returned_count"] == 3
