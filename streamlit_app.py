@@ -62,6 +62,10 @@ try:
                 answer = response.json()
                 st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
                 st.caption(f"End-to-end latency: {answer['latency_ms']:.1f} ms")
+                if answer.get("trace_id"):
+                    with st.expander(f"Pipeline trace · {answer['trace_id'][:8]}"):
+                        st.dataframe(answer.get("stages", []), use_container_width=True, hide_index=True)
+                        st.caption("Stage timings are measured inside the RAG pipeline; they exclude HTTP overhead.")
                 diagnostics = answer.get("diagnostics", [])
                 if diagnostics:
                     with st.expander(f"Response diagnostics ({len(diagnostics)})", expanded=True):
