@@ -1,6 +1,4 @@
 """Tests for persistent trace storage and stage analytics."""
-import json
-
 import pytest
 
 from raglab.observability import (
