@@ -47,9 +47,10 @@ uvicorn serve:app --reload
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | API and document-count status |
-| GET | `/documents` | List documents uploaded in this process |
+| GET | `/documents` | List uploaded documents |
+| DELETE | `/documents/{document_id}` | Delete an uploaded document and rebuild the active index |
 | POST | `/documents/upload` | Upload and index UTF-8 .txt/.md |
-| POST | `/query` | Ask a question and return citations plus pipeline latency |
+| POST | `/query` | Ask a question over all documents or selected `document_ids`; return citations plus pipeline latency |
 | GET | `/retrieval/config` | Read active retrieval settings |
 | PUT | `/retrieval/config` | Rebuild uploaded corpus with BM25, dense, or hybrid |
 | POST | `/experiments/run` | Run selected methods on the fixed benchmark |
