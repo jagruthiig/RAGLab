@@ -1,0 +1,35 @@
+services:
+  api:
+    build: .
+    command: ["uvicorn", "raglab.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      RAGLAB_UPLOAD_DIR: /app/data/uploads
+      RAGLAB_EXPERIMENT_DIR: /app/reports/experiments
+      RAGLAB_CHUNK_SIZE: ${RAGLAB_CHUNK_SIZE:-500}
+      RAGLAB_CHUNK_OVERLAP: ${RAGLAB_CHUNK_OVERLAP:-50}
+    ports:
+      - "8000:8000"
+    volumes:
+      - raglab_uploads:/app/data/uploads
+      - raglab_reports:/app/reports/experiments
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    environment:
+      RAGLAB_API_URL: http://api:8000
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  raglab_uploads:
+  raglab_reports:
