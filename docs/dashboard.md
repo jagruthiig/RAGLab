@@ -115,3 +115,17 @@ claim.
 The Ask tab displays deterministic diagnostics returned with each query. Checks include empty retrieval, abstention despite retrieved evidence, answers without citations, invalid or unused citation labels, and pipeline latency above the library threshold. Findings are observable symptoms, not proof of root cause. Semantic claim verdicts can be passed to `diagnose_response` separately; the online query endpoint does not call an LLM judge automatically.
 
 The status is `healthy` when no checks fire, `needs_review` for warning-only findings, and `failed` when an error-level finding is present. Healthy means only that these checks found no issue.
+
+
+## Pipeline traces
+
+Each successful query includes a trace ID and stage timings for retrieval,
+score filtering, prompt construction, and generation. Stages that do not run
+because retrieval returns no evidence are marked `skipped`. The Ask tab
+displays these timings.
+
+The API exposes `GET /traces/{trace_id}` for inspecting the recorded trace.
+Trace records are currently held in process memory, so they are not durable
+across restarts and are not yet connected to experiment-run IDs. Timings are
+measured inside the pipeline and exclude HTTP request overhead. Failed stages
+that raise exceptions are not yet persisted as traces.
