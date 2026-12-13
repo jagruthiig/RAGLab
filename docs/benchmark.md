@@ -1,6 +1,6 @@
 # Benchmark dataset and experiment runner
 
-The benchmark under `data/benchmark/` is a small, fixed development corpus. It contains short Markdown documents and queries with source-level relevance grades and exact evidence-span judgments. The labels are part of the dataset, not generated from any retriever's output. All five current cases are explicitly marked `development`; there is no held-out test set yet.
+The benchmark under `data/benchmark/` is a small, fixed development corpus. It contains short Markdown documents and queries with source-level relevance grades and exact evidence-span judgments. The labels are part of the dataset, not generated from any retriever's output. All thirteen current cases are explicitly marked `development`; there is no held-out test set yet. The eight short source documents cover retrieval metrics, BM25, dense vectors, hybrid search, chunking, reranking, grounded generation, and evaluation design.
 
 The runner loads the documents, chunks each file into one chunk for the original baseline, maps relevant source paths to chunk IDs for chunk-level metrics, and also preserves source labels for source-level metrics. It evaluates dense, BM25, hybrid, and hybrid-plus-reranking retrieval using the same cases.
 
@@ -86,11 +86,20 @@ once in its declared source. It reports counts for train, development, and
 test splits, as well as repeated query text.
 
 All existing cases are currently development data. This is intentional:
-five questions are not enough to make credible train/development/test
-partitions. Do not call the current score a held-out test result. Grow the
+thirteen questions over eight short documents are still not enough to make credible train/development/test partitions. Do not call the current score a held-out test result. Grow the
 corpus and annotation set before creating a genuinely untouched test split.
 
 The benchmark loaders accept an optional `split="train"`,
 `split="development"`, or `split="test"` argument. Omitting it loads all
 cases for backward compatibility. A requested split with no cases raises
 a clear error rather than silently evaluating an empty set.
+
+
+## Current topic coverage
+
+The current development set includes exact-term and paraphrased questions about
+BM25, dense retrieval, hybrid rank fusion, retrieval metrics, chunk overlap,
+structure-aware chunking, reranker candidate limits, reranking cost, citation
+support, abstention, held-out evaluation, and near-duplicate query leakage.
+These examples broaden the smoke test, but they are still authored from a
+small synthetic corpus and are not representative of production traffic.
