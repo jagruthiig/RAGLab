@@ -23,11 +23,6 @@ def test_backup_contains_uploads_and_experiment_traces(tmp_path):
         }
 
 
-import pytest
-from zipfile import ZIP_DEFLATED, ZipFile
-
-from scripts.restore_data import restore_backup
-
 
 def test_restore_backup_restores_uploads_and_experiments(tmp_path):
     archive = tmp_path / "backup.zip"
