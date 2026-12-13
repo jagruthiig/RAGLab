@@ -35,3 +35,18 @@ def build_local_pipeline(*, top_k: int = 5) -> RAGPipeline:
     from raglab.bm25 import BM25Retriever
 
     return RAGPipeline(BM25Retriever(), ExtractiveGenerator(), top_k=top_k)
+
+
+def build_configured_pipeline(settings) -> RAGPipeline:
+    """Build the configured BM25 pipeline and optional generation provider."""
+    from raglab.bm25 import BM25Retriever
+
+    if settings.generator_provider == "extractive":
+        generator = ExtractiveGenerator()
+    elif settings.generator_provider == "openai":
+        from raglab.rag import OpenAIChatGenerator
+
+        generator = OpenAIChatGenerator(model=settings.openai_model, api_key=settings.api_key)
+    else:
+        raise ValueError(f"Unsupported generator provider: {settings.generator_provider}")
+    return RAGPipeline(BM25Retriever(), generator, top_k=settings.top_k)
