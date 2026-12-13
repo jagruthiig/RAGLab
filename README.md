@@ -253,3 +253,12 @@ generation model, then summarizes latency, configured cost estimates, token
 usage, citation presence, abstention, and diagnostic status. These answer
 signals help with operational inspection but are not semantic correctness
 metrics. Compare configurations using the same questions and document set.
+
+
+### End-to-end answer benchmarking
+
+RAGLab can run the same fixed questions through multiple complete RAG configurations,
+then compare answer relevance, citation structure, abstention behavior, latency, token
+usage, and estimated generation cost. The FastAPI endpoint is
+`POST /experiments/generation-run`; the Retrieval lab tab exposes the same workflow.
+See [the generation benchmark notes](docs/generation-benchmark.md).
