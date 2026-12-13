@@ -47,6 +47,15 @@ class ExperimentRequest(BaseModel):
     rerank_hybrid: bool = False
 
 
+class GenerationBenchmarkRequest(BaseModel):
+    strategies: list[Literal["bm25", "dense", "hybrid"]] = Field(
+        default_factory=lambda: ["bm25", "hybrid"], min_length=1
+    )
+    top_k: int = Field(default=5, ge=1, le=100)
+    rerank_hybrid: bool = False
+    dataset: Literal["reference", "answerability"] = "reference"
+
+
 class ExperimentCompareRequest(BaseModel):
     run_ids: list[str] = Field(min_length=2, max_length=2)
 
@@ -592,6 +601,72 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Benchmark execution failed.") from exc
 
+
+
+    @app.post("/experiments/generation-run")
+    def run_generation_benchmark_endpoint(
+        request: GenerationBenchmarkRequest,
+    ) -> dict[str, object]:
+        """Run complete answer-generation pipelines on a fixed answer dataset."""
+        from raglab.answer_evaluation import load_answer_cases, load_answerability_cases
+        from raglab.generation_benchmark import run_generation_benchmark as run_answers
+
+        active: RAGPipeline | None = app.state.pipeline
+        if active is None:
+            raise HTTPException(status_code=503, detail="RAG pipeline is not configured.")
+        data_dir = ROOT / "data" / "benchmark" / "documents"
+        if not data_dir.exists():
+            raise HTTPException(status_code=500, detail="Benchmark documents are missing.")
+        try:
+            documents = load_directory(data_dir)
+            chunks = [
+                chunk for document in documents
+                for chunk in chunk_document(document, chunk_size=1000, chunk_overlap=0)
+            ]
+            if request.dataset == "reference":
+                cases = load_answer_cases(ROOT / "data" / "benchmark" / "answer_cases.json")
+                questions = [case.question for case in cases]
+                answerability = None
+            else:
+                cases = []
+                answerability = load_answerability_cases(
+                    ROOT / "data" / "benchmark" / "answerability_cases.json",
+                    split="development",
+                )
+                questions = [case.question for case in answerability]
+            pipelines = {}
+            configurations = {}
+            for strategy in dict.fromkeys(request.strategies):
+                rerank = request.rerank_hybrid and strategy == "hybrid"
+                retriever = _build_retriever(strategy, rerank=rerank)
+                retriever.add_chunks(chunks)
+                pipelines[strategy + ("_reranked" if rerank else "")] = RAGPipeline(
+                    retriever, active.generator, top_k=request.top_k
+                )
+                configurations[strategy + ("_reranked" if rerank else "")] = {
+                    "strategy": strategy, "top_k": request.top_k, "rerank": rerank,
+                }
+            result = run_answers(
+                pipelines,
+                questions,
+                app.state.experiment_dir / "generation",
+                reference_cases=cases,
+                answerability_cases=answerability,
+                configurations=configurations,
+            )
+            return {
+                "benchmark_id": result["benchmark_id"],
+                "dataset": request.dataset,
+                "question_count": len(questions),
+                "results": result["results"],
+                "interpretation_note": result["interpretation_note"],
+            }
+        except ImportError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502, detail="Generation benchmark execution failed."
+            ) from exc
 
 
     @app.post("/experiments/ablation")
