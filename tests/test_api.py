@@ -745,3 +745,46 @@ def test_readiness_reports_http_service_and_pipeline_state():
         "pipeline_configured": False,
         "query_service_available": False,
     }
+
+
+def test_uploaded_document_is_restored_into_new_pipeline(tmp_path):
+    upload_dir = tmp_path / "uploads"
+    first_client, _ = make_client(tmp_path)
+    first_client.post(
+        "/documents/upload",
+        files={"file": ("restart-notes.md", b"Persistent BM25 evidence after restart.", "text/markdown")},
+    )
+
+    second_retriever = FakeRetriever()
+    second_pipeline = RAGPipeline(second_retriever, FakeGenerator())
+    second_client = TestClient(create_app(
+        second_pipeline, upload_dir=upload_dir, experiment_dir=tmp_path / "runs",
+        chunk_size=100,
+    ))
+
+    documents = second_client.get("/documents")
+    assert documents.status_code == 200
+    assert documents.json()[0]["filename"] == "restart-notes.md"
+    assert len(second_retriever.chunks) == 1
+    answer = second_client.post("/query", json={"question": "What evidence persists?"})
+    assert answer.status_code == 200
+    assert answer.json()["citations"][0]["source"] == "restart-notes.md"
+
+
+def test_environment_can_enable_local_pipeline_without_paid_provider(monkeypatch, tmp_path):
+    monkeypatch.setenv("RAGLAB_ENABLE_DEFAULT_PIPELINE", "true")
+    monkeypatch.setenv("RAGLAB_UPLOAD_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("RAGLAB_EXPERIMENT_DIR", str(tmp_path / "runs"))
+    client = TestClient(create_app())
+
+    readiness = client.get("/ready").json()
+    assert readiness["pipeline_configured"] is True
+    upload = client.post(
+        "/documents/upload",
+        files={"file": ("local.md", b"BM25 is a keyword retrieval algorithm.", "text/markdown")},
+    )
+    assert upload.status_code == 201
+    answer = client.post("/query", json={"question": "What is BM25?"})
+    assert answer.status_code == 200
+    assert "BM25" in answer.json()["answer"]
+    assert answer.json()["citations"][0]["source"] == "local.md"
