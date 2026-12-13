@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from time import perf_counter
@@ -213,6 +214,11 @@ def create_app(
     if chunk_overlap < 0 or chunk_overlap >= chunk_size:
         raise ValueError("chunk_overlap must be between 0 and chunk_size - 1")
 
+    if pipeline is None and defaults.enable_default_pipeline:
+        from raglab.pipeline_factory import build_local_pipeline
+
+        pipeline = build_local_pipeline(top_k=defaults.top_k)
+
     app = FastAPI(title="RAGLab API", version="0.2.0")
     app.state.pipeline = pipeline
     app.state.upload_dir = Path(upload_dir)
@@ -229,11 +235,35 @@ def create_app(
     }
     app.state.chunks = []
     app.state.retrieval_config = {
-        "strategy": "custom",
-        "top_k": pipeline.top_k if pipeline else 5,
+        "strategy": "bm25" if defaults.enable_default_pipeline else "custom",
+        "top_k": pipeline.top_k if pipeline else defaults.top_k,
         "rerank": False,
         "candidate_k": 20,
     }
+
+    # Uploaded files are the source of truth; rebuild the in-memory index.
+    if pipeline is not None:
+        app.state.upload_dir.mkdir(parents=True, exist_ok=True)
+        for stored_path in sorted(app.state.upload_dir.iterdir()):
+            if not stored_path.is_file() or stored_path.suffix.lower() not in ALLOWED_SUFFIXES:
+                continue
+            metadata_path = stored_path.with_suffix(stored_path.suffix + ".meta.json")
+            original_name = stored_path.name
+            if metadata_path.exists():
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                original_name = metadata.get("filename")
+                if not isinstance(original_name, str) or not original_name.strip():
+                    raise ValueError(f"Invalid upload metadata: {metadata_path}")
+            document = load_text_file(stored_path, source=original_name)
+            if document.id in app.state.documents:
+                continue
+            chunks = chunk_document(document, chunk_size=app.state.chunk_size,
+                                    chunk_overlap=app.state.chunk_overlap)
+            pipeline.retriever.add_chunks(chunks)
+            app.state.chunks.extend(chunks)
+            app.state.documents[document.id] = UploadResponse(
+                filename=original_name, document_id=document.id, chunks_added=len(chunks)
+            )
 
     @app.get("/ready")
     def readiness() -> dict[str, object]:
@@ -279,6 +309,7 @@ def create_app(
 
         app.state.upload_dir.mkdir(parents=True, exist_ok=True)
         stored_path = app.state.upload_dir / f"{uuid4().hex}{suffix}"
+        metadata_path = stored_path.with_suffix(stored_path.suffix + ".meta.json")
         stored_path.write_bytes(content)
         try:
             document = load_text_file(stored_path, source=original_name)
@@ -288,12 +319,15 @@ def create_app(
                 document, chunk_size=app.state.chunk_size,
                 chunk_overlap=app.state.chunk_overlap,
             )
+            metadata_path.write_text(json.dumps({"filename": original_name}, ensure_ascii=False), encoding="utf-8")
             active.retriever.add_chunks(chunks)
         except HTTPException:
             stored_path.unlink(missing_ok=True)
+            metadata_path.unlink(missing_ok=True)
             raise
         except (OSError, UnicodeError, ValueError) as exc:
             stored_path.unlink(missing_ok=True)
+            metadata_path.unlink(missing_ok=True)
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         app.state.chunks.extend(chunks)
