@@ -175,7 +175,7 @@ The optional cross-encoder reranker takes the candidate list from a first-stage 
 
 ## Ask questions over your documents
 
-The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. Inline citation labels are checked against the retrieved evidence, with structural metrics available.
+The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. It also records retrieval-plus-generation latency for each response. Inline citation labels are checked against the retrieved evidence, with structural metrics available.
 
 To use the OpenAI adapter, install its optional dependency and set `OPENAI_API_KEY` in your environment:
 
@@ -194,7 +194,7 @@ The answer-evaluation module checks whether inline labels such as `[S1]` refer t
 
 ## Evaluate generated answers
 
-The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, claim-level review, and abstention metrics against explicit answerability labels. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, claim-level review, abstention metrics against explicit answerability labels, and an integrated `evaluate_rag_run` report with citation, answer relevance, abstention, and latency metrics. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
 
 
 ## Run the API
