@@ -235,3 +235,13 @@ embedding and vector-search timings, BM25 tokenization and scoring, hybrid
 component rankings and RRF settings, and first-stage/reranking candidate
 counts. These measurements help explain one query; repeated experiments are
 still needed for reliable performance comparisons.
+
+
+## Generation usage and cost
+
+The OpenAI adapter captures provider-reported prompt and completion token
+counts. Optional input/output prices (USD per million tokens) can be supplied
+to estimate cost; no model prices are hard-coded. Token usage and any estimate
+are included in query traces and aggregate trace history. Cost is unavailable
+unless both rates are configured, and estimates should not be confused with
+provider billing.
