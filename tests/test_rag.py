@@ -152,3 +152,23 @@ def test_rag_pipeline_keeps_supported_answer_non_abstained():
 
     assert response.abstained is False
     assert response.answer == "BM25 uses term frequency [S1]."
+
+
+def test_rag_pipeline_records_non_negative_end_to_end_latency():
+    retriever = FakeRetriever(
+        [make_result("chunk-1", "bm25.md", "BM25 uses term frequency.")]
+    )
+    response = RAGPipeline(retriever, FakeGenerator("Supported answer [S1].")).answer(
+        "How does BM25 work?"
+    )
+
+    assert response.latency_ms >= 0
+
+
+def test_rag_pipeline_records_latency_when_no_evidence_is_found():
+    response = RAGPipeline(FakeRetriever([]), FakeGenerator("unused")).answer(
+        "Question without evidence?"
+    )
+
+    assert response.abstained is True
+    assert response.latency_ms >= 0
