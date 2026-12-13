@@ -62,6 +62,36 @@ try:
                 answer = response.json()
                 st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
                 st.caption(f"End-to-end latency: {answer['latency_ms']:.1f} ms")
+                usage = answer.get("generation_usage")
+                if usage:
+                    st.subheader("Generation usage")
+                    usage_cols = st.columns(3)
+                    usage_cols[0].metric(
+                        "Input tokens",
+                        usage.get("prompt_tokens") if usage.get("prompt_tokens") is not None else "Unavailable",
+                    )
+                    usage_cols[1].metric(
+                        "Output tokens",
+                        usage.get("completion_tokens") if usage.get("completion_tokens") is not None else "Unavailable",
+                    )
+                    usage_cols[2].metric(
+                        "Total tokens",
+                        usage.get("total_tokens") if usage.get("total_tokens") is not None else "Unavailable",
+                    )
+                    st.caption(
+                        f"Provider: {usage.get('provider') or 'unknown'} · "
+                        f"Model: {usage.get('model') or 'unknown'}"
+                    )
+                    cost = usage.get("estimated_cost_usd")
+                    if cost is not None:
+                        st.metric("Estimated generation cost", f"${cost:.8f} USD")
+                    else:
+                        st.caption(
+                            "Cost estimate unavailable. Configure both input and output "
+                            "per-million-token rates to calculate it."
+                        )
+                else:
+                    st.caption("This generator did not report token usage.")
                 if answer.get("trace_id"):
                     with st.expander(f"Pipeline trace · {answer['trace_id'][:8]}"):
                         st.dataframe(answer.get("stages", []), use_container_width=True, hide_index=True)
