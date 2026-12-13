@@ -244,3 +244,10 @@ to estimate cost; no model prices are hard-coded. Token usage and any estimate
 are included in query traces and aggregate trace history. Cost is unavailable
 unless both rates are configured, and estimates should not be confused with
 provider billing.
+
+
+Trace trade-off analysis groups query records by retrieval configuration and
+generation model, then summarizes latency, configured cost estimates, token
+usage, citation presence, abstention, and diagnostic status. These answer
+signals help with operational inspection but are not semantic correctness
+metrics. Compare configurations using the same questions and document set.
