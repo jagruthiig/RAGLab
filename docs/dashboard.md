@@ -150,3 +150,18 @@ Trace records are local JSON runtime data. They survive API restarts when the
 same trace directory is reused, but are not a distributed telemetry system.
 They are not yet linked to retrieval experiment IDs, and the current history
 endpoint summarizes only the records it loads (up to the requested limit).
+
+
+## Retrieval-stage instrumentation
+
+The query trace keeps its top-level pipeline stages and adds structured
+retrieval details. Dense retrieval reports query-embedding and vector-search
+time, index size, and embedding dimension. BM25 reports tokenization and
+scoring time, query-term count, matched candidates, and its parameters.
+Hybrid retrieval includes component timings/counts and RRF settings.
+Reranked retrieval includes first-stage candidate counts and cross-encoder
+reranking time. The Ask tab exposes the retrieval details as expandable JSON.
+
+These timings are measurements from one execution, not statistically stable
+benchmarks. Use repeated experiments for comparisons. The instrumentation
+does not log query text embeddings or document contents.
