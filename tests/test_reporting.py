@@ -30,7 +30,7 @@ def test_report_combines_matching_config_and_keeps_metric_families_separate():
     assert row["generation_runs"][0]["metrics"]["answer_relevance_f1_mean"] == 0.7
     assert row["mean_reviewed_faithfulness"] == 0.75
     assert row["mean_reviewed_answer_relevance_f1"] == 0.9
-    assert row["reviewed_trace_count"] == 1
+    assert row["evaluated_trace_count"] == 1
     assert any("separate sections" in note for note in report["interpretation_notes"])
 
 
@@ -49,7 +49,7 @@ def test_report_does_not_merge_different_configurations_or_unreviewed_traces():
     assert report["configuration_count"] == 2
     bm25 = next(row for row in report["configurations"]
                 if row["configuration"]["strategy"] == "bm25")
-    assert bm25["reviewed_trace_count"] == 0
+    assert bm25["evaluated_trace_count"] == 0
     assert bm25["mean_reviewed_faithfulness"] is None
 
 
