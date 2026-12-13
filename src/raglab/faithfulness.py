@@ -274,6 +274,8 @@ class OpenAIClaimJudge:
         *,
         api_key: str | None = None,
     ) -> None:
+        if not isinstance(model, str) or not model.strip():
+            raise ValueError("model must be a non-empty string")
         try:
             from openai import OpenAI
         except ImportError as exc:
@@ -321,9 +323,10 @@ class OpenAIClaimJudge:
             result = json.loads(content)
         except json.JSONDecodeError as exc:
             raise ValueError("The judge returned invalid JSON") from exc
-        if not isinstance(result, dict) or result.get("verdict") not in _VERDICTS:
+        verdict = result.get("verdict") if isinstance(result, dict) else None
+        if not isinstance(verdict, str) or verdict not in _VERDICTS:
             raise ValueError("The judge returned an invalid verdict")
         explanation = result.get("explanation", "")
         if not isinstance(explanation, str):
             raise ValueError("The judge explanation must be a string")
-        return JudgeDecision(result["verdict"], explanation)
+        return JudgeDecision(verdict, explanation)
