@@ -254,21 +254,6 @@ try:
                 if saved_evaluation or latest_evaluation:
                     st.json(latest_evaluation or saved_evaluation)
 
-                diagnostics = answer.get("diagnostics", [])
-                if diagnostics:
-                    with st.expander(f"Response diagnostics ({len(diagnostics)})", expanded=True):
-                        for item in diagnostics:
-                            st.write(f"**{item['severity'].upper()} · {item['code']}**")
-                            st.caption(item["message"])
-                            if item.get("evidence"):
-                                st.json(item["evidence"])
-                else:
-                    st.success("No rule-based response issues detected.")
-                for citation in answer["citations"]:
-                    with st.expander(
-                        f"{citation['label']} · {citation['source']} · {citation['chunk_id']}"
-                    ):
-                        st.write(citation["text"])
 
         with library_tab:
             st.subheader("Uploaded documents")
