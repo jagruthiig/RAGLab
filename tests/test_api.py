@@ -363,3 +363,62 @@ def test_repeated_experiment_endpoint_validates_limits(tmp_path):
     )
 
     assert response.status_code == 422
+
+
+def test_statistical_compare_endpoint_uses_repeated_run_groups(tmp_path):
+    run_dir = tmp_path / "runs"
+    run_dir.mkdir()
+    for group, values in [
+        ("baseline", [0.0, 0.5, 0.0]),
+        ("candidate", [0.5, 1.0, 0.5]),
+    ]:
+        for repetition in range(2):
+            record = {
+                "run_id": f"{group}-{repetition}",
+                "name": group,
+                "created_at": f"2026-12-13T00:0{repetition}:00+00:00",
+                "config": {"strategy": group},
+                "metrics": {"recall@1": sum(values) / len(values)},
+                "metadata": {
+                    "run_group_id": group,
+                    "repetition_index": repetition + 1,
+                },
+                "query_results": [
+                    {"query": f"q{index}", "metrics": {"recall@1": value}}
+                    for index, value in enumerate(values)
+                ],
+            }
+            (run_dir / f"{group}-{repetition}.json").write_text(
+                json.dumps(record), encoding="utf-8"
+            )
+
+    client = TestClient(create_app(experiment_dir=run_dir))
+    response = client.post(
+        "/experiments/statistical-compare",
+        json={
+            "first_group_id": "baseline",
+            "second_group_id": "candidate",
+            "metric": "recall@1",
+            "bootstrap_samples": 500,
+            "seed": 3,
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["paired_query_count"] == 3
+    assert payload["mean_paired_difference"] == 0.5
+    assert payload["bootstrap_p_value"] < 0.01
+
+
+def test_statistical_compare_endpoint_rejects_unknown_group(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+    response = client.post(
+        "/experiments/statistical-compare",
+        json={
+            "first_group_id": "missing-a",
+            "second_group_id": "missing-b",
+            "metric": "recall@1",
+        },
+    )
+    assert response.status_code == 422
