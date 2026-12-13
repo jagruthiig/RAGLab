@@ -20,7 +20,7 @@ from raglab.observability import (
     summarize_trace_history,
     utc_timestamp,
 )
-from raglab.rag import RAGPipeline
+from raglab.rag import RAGPipeline, RAGResponse, SourceCitation
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -124,6 +124,17 @@ class QueryResponse(BaseModel):
     trace_id: str
     stages: list[TraceStageOutput]
     generation_usage: GenerationUsageOutput | None = None
+
+
+class ClaimAssessmentInput(BaseModel):
+    claim: str = Field(min_length=1, max_length=4000)
+    is_supported: bool
+    evidence_chunk_ids: list[str] = Field(default_factory=list)
+
+
+class TraceEvaluationRequest(BaseModel):
+    reference_answer: str | None = Field(default=None, min_length=1, max_length=8000)
+    claim_assessments: list[ClaimAssessmentInput] = Field(default_factory=list, max_length=100)
 
 
 class UploadResponse(BaseModel):
@@ -308,6 +319,17 @@ def create_app(
                 },
                 "timestamp": utc_timestamp(),
                 "question": response.question,
+                "answer": response.answer,
+                "abstained": response.abstained,
+                "citations": [
+                    {
+                        "label": citation.label,
+                        "chunk_id": citation.chunk_id,
+                        "source": citation.source,
+                        "text": citation.text,
+                    }
+                    for citation in response.citations
+                ],
                 "status": "success",
                 "latency_ms": response.latency_ms,
                 "generation_usage": (
@@ -385,6 +407,104 @@ def create_app(
 
         records = load_trace_history(app.state.trace_dir, limit=limit)
         return analyze_trace_tradeoffs(records)
+
+    @app.post("/traces/{trace_id}/evaluate")
+    def evaluate_trace(
+        trace_id: str,
+        request: TraceEvaluationRequest,
+    ) -> dict[str, object]:
+        """Attach reference and reviewed claim assessments to a saved answer trace."""
+        if not re.fullmatch(r"[0-9a-f]{32}", trace_id):
+            raise HTTPException(status_code=400, detail="Invalid trace ID.")
+        record = app.state.traces.get(trace_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Trace not found.")
+        if record.get("status") != "success":
+            raise HTTPException(status_code=409, detail="Only successful query traces can be evaluated.")
+        citations_data = record.get("citations", [])
+        if not isinstance(citations_data, list):
+            raise HTTPException(status_code=500, detail="Trace citations are invalid.")
+        try:
+            citations = tuple(SourceCitation(**item) for item in citations_data)
+            response = RAGResponse(
+                question=record["question"],
+                answer=record["answer"],
+                citations=citations,
+                retrieved=(),
+                abstained=record["abstained"],
+                latency_ms=record["latency_ms"],
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="Trace predates answer-evaluation data or is incomplete.",
+            ) from exc
+
+        from raglab.answer_evaluation import (
+            ClaimAssessment,
+            answer_relevance,
+            evaluate_answer,
+            evaluate_claim_support,
+        )
+
+        structural = evaluate_answer(response)
+        relevance = (
+            answer_relevance(response.answer, request.reference_answer)
+            if request.reference_answer is not None and not response.abstained
+            else None
+        )
+        grounding = (
+            evaluate_claim_support(
+                response,
+                [
+                    ClaimAssessment(
+                        claim=item.claim,
+                        is_supported=item.is_supported,
+                        evidence_chunk_ids=tuple(item.evidence_chunk_ids),
+                    )
+                    for item in request.claim_assessments
+                ],
+            )
+            if request.claim_assessments else None
+        )
+        usage = record.get("generation_usage")
+        cost = usage.get("estimated_cost_usd") if isinstance(usage, dict) else None
+        evaluation = {
+            "evaluated_at": utc_timestamp(),
+            "citation_validity": structural.citation_validation.is_valid,
+            "citation_coverage": structural.citation_coverage,
+            "citation_precision": structural.citation_precision,
+            "answer_relevance": (
+                {"precision": relevance.precision, "recall": relevance.recall, "f1": relevance.f1}
+                if relevance is not None else None
+            ),
+            "claim_grounding": (
+                {
+                    "claim_count": grounding.claim_count,
+                    "supported_claim_count": grounding.supported_claim_count,
+                    "faithfulness": grounding.faithfulness,
+                    "unsupported_claims": list(grounding.unsupported_claims),
+                    "invalid_evidence_claims": list(grounding.invalid_evidence_claims),
+                }
+                if grounding is not None else None
+            ),
+            "estimated_cost_usd": cost,
+            "cost_per_supported_claim_usd": (
+                cost / grounding.supported_claim_count
+                if isinstance(cost, (int, float)) and not isinstance(cost, bool)
+                and grounding is not None and grounding.supported_claim_count > 0
+                else None
+            ),
+            "evaluation_note": (
+                "Reference-answer token overlap is a lexical baseline. Claim support "
+                "labels must come from human review or a separately validated judge; "
+                "this endpoint checks their evidence IDs but does not judge entailment."
+            ),
+        }
+        record["answer_evaluation"] = evaluation
+        save_trace(record, app.state.trace_dir)
+        app.state.traces[trace_id] = record
+        return {"trace_id": trace_id, "answer_evaluation": evaluation}
 
     @app.get("/traces/{trace_id}")
     def get_trace(trace_id: str) -> dict[str, object]:
