@@ -28,6 +28,10 @@ class RuntimeSettings:
     retrieval_strategy: str = "bm25"
     top_k: int = 5
     enable_default_pipeline: bool = False
+    generator_provider: str = "extractive"
+    openai_model: str = "gpt-4o-mini"
+    api_key: str | None = None
+    require_api_key: bool = False
 
     def __post_init__(self) -> None:
         if self.chunk_size <= 0:
@@ -38,6 +42,12 @@ class RuntimeSettings:
             raise ValueError("The built-in local pipeline currently supports only bm25")
         if self.top_k <= 0:
             raise ValueError("top_k must be greater than zero")
+        if self.generator_provider not in {"extractive", "openai"}:
+            raise ValueError("generator_provider must be extractive or openai")
+        if not self.openai_model.strip():
+            raise ValueError("openai_model must not be empty")
+        if self.require_api_key and not self.api_key:
+            raise ValueError("RAGLAB_API_KEY is required when RAGLAB_REQUIRE_API_KEY is true")
 
     @classmethod
     def from_env(cls) -> RuntimeSettings:
@@ -52,5 +62,10 @@ class RuntimeSettings:
             retrieval_strategy=os.getenv("RAGLAB_RETRIEVAL_STRATEGY", "bm25").casefold(),
             top_k=_positive_int("RAGLAB_TOP_K", 5),
             enable_default_pipeline=os.getenv("RAGLAB_ENABLE_DEFAULT_PIPELINE", "false").casefold()
+            in {"1", "true", "yes", "on"},
+            generator_provider=os.getenv("RAGLAB_GENERATOR", "extractive").casefold(),
+            openai_model=os.getenv("RAGLAB_OPENAI_MODEL", "gpt-4o-mini"),
+            api_key=os.getenv("RAGLAB_API_KEY") or None,
+            require_api_key=os.getenv("RAGLAB_REQUIRE_API_KEY", "false").casefold()
             in {"1", "true", "yes", "on"},
         )
