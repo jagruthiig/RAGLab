@@ -211,3 +211,17 @@ grounding, and cost per supported claim when cost data is available.
 
 The reviewer, not the software, supplies claim-support labels. These results
 should not be presented as automatic semantic faithfulness judgments.
+
+
+## End-to-end answer benchmark
+
+The Retrieval lab tab includes an answer-generation benchmark. Select BM25, dense, or
+hybrid retrieval and choose either the reference-answer dataset (lexical answer
+relevance) or the answerability dataset (abstention behavior). The active pipeline's
+generator is reused across configurations, while each method gets a separately
+built retriever over the fixed benchmark corpus.
+
+The results table includes answer relevance, citation structure, latency, and
+provider token/cost metrics when available. These checks are not semantic
+faithfulness evaluations. Generated answers and cited passage text are saved in
+the local generation benchmark report directory; treat those reports as sensitive.
