@@ -154,6 +154,9 @@ try:
                             "Citation rate": item["citation_rate"],
                             "Abstention rate": item["abstention_rate"],
                             "Healthy diagnostic rate": item["diagnostic_healthy_rate"],
+                            "Reviewed answer relevance F1": item["mean_answer_relevance_f1"],
+                            "Reviewed claim faithfulness": item["mean_reviewed_faithfulness"],
+                            "Cost per supported claim (USD)": item["mean_cost_per_supported_claim_usd"],
                         }
                         for item in tradeoff_groups
                     ],
