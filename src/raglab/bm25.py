@@ -65,16 +65,33 @@ class BM25Retriever:
 
     def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
         """Return chunks ranked by their BM25 score for the query."""
+        results, _ = self.retrieve_with_trace(query, top_k=top_k)
+        return results
+
+    def retrieve_with_trace(
+        self, query: str, *, top_k: int = 5
+    ) -> tuple[list[SearchResult], dict[str, object]]:
+        """Return BM25 results and query/index diagnostics."""
+        from time import perf_counter
+
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query must be a non-empty string")
-        if top_k <= 0:
-            raise ValueError("top_k must be greater than 0")
-        if not self._chunks:
-            return []
-
+        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+            raise ValueError("top_k must be a positive integer")
+        token_started = perf_counter()
         query_terms = set(tokenize(query))
-        if not query_terms:
-            return []
+        tokenization_ms = (perf_counter() - token_started) * 1000
+        if not self._chunks or not query_terms:
+            return [], {
+                "query_tokenization_ms": tokenization_ms,
+                "scoring_ms": 0.0,
+                "index_size": len(self._chunks),
+                "query_term_count": len(query_terms),
+                "matched_count": 0,
+                "k1": self.k1,
+                "b": self.b,
+            }
+        scoring_started = perf_counter()
 
         total_chunks = len(self._chunks)
         average_length = self._total_length / total_chunks
@@ -109,4 +126,13 @@ class BM25Retriever:
                 scored.append((position, SearchResult(chunk=chunk, score=score)))
 
         scored.sort(key=lambda item: (-item[1].score, item[0]))
-        return [result for _, result in scored[:top_k]]
+        results = [result for _, result in scored[:top_k]]
+        return results, {
+            "query_tokenization_ms": tokenization_ms,
+            "scoring_ms": (perf_counter() - scoring_started) * 1000,
+            "index_size": total_chunks,
+            "query_term_count": len(query_terms),
+            "matched_count": len(scored),
+            "k1": self.k1,
+            "b": self.b,
+        }
