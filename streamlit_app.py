@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import httpx
 import streamlit as st
 
@@ -12,7 +14,9 @@ st.caption("Explore retrieval methods, inspect evidence, and compare benchmark r
 
 with st.sidebar:
     st.header("Backend")
-    api_url = st.text_input("FastAPI URL", value="http://127.0.0.1:8000").rstrip("/")
+    api_url = st.text_input(
+        "FastAPI URL", value=os.getenv("RAGLAB_API_URL", "http://127.0.0.1:8000")
+    ).rstrip("/")
 
 
 def api_error_message(error: Exception) -> str:
