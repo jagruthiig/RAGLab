@@ -1,8 +1,8 @@
 """Tests for the no-paid-API local pipeline factory."""
 
-from raglab.pipeline_factory import ExtractiveGenerator, build_local_pipeline
-from raglab.documents import Document
 from raglab.chunking import chunk_document
+from raglab.documents import Document
+from raglab.pipeline_factory import ExtractiveGenerator, build_local_pipeline
 
 
 def test_extractive_generator_returns_first_evidence_with_citation():
@@ -17,12 +17,17 @@ def test_extractive_generator_returns_first_evidence_with_citation():
 
 
 def test_extractive_generator_abstains_without_evidence():
-    assert ExtractiveGenerator().generate("No evidence here") .startswith("[ABSTAIN]")
+    answer = ExtractiveGenerator().generate("No evidence here")
+    assert answer.startswith("[ABSTAIN]")
 
 
 def test_local_pipeline_retrieves_added_chunks():
     pipeline = build_local_pipeline()
-    document = Document("doc-1", "BM25 uses term frequency and inverse document frequency.", {"source": "notes.md"})
+    document = Document(
+        "doc-1",
+        "BM25 uses term frequency and inverse document frequency.",
+        {"source": "notes.md"},
+    )
     pipeline.retriever.add_chunks(chunk_document(document, chunk_size=100))
     response = pipeline.answer("How does BM25 work?")
     assert response.citations
