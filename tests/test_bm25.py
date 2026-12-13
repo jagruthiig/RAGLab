@@ -165,3 +165,17 @@ def test_equal_scores_keep_insertion_order() -> None:
         "first",
         "second",
     ]
+
+
+def test_bm25_trace_reports_query_and_corpus_details() -> None:
+    retriever = BM25Retriever()
+    retriever.add_chunks([make_chunk("one", "python retrieval"), make_chunk("two", "java")])
+
+    results, details = retriever.retrieve_with_trace("python", top_k=3)
+
+    assert [item.chunk.id for item in results] == ["one"]
+    assert details["index_size"] == 2
+    assert details["query_term_count"] == 1
+    assert details["matched_count"] == 1
+    assert details["query_tokenization_ms"] >= 0
+    assert details["scoring_ms"] >= 0
