@@ -541,3 +541,30 @@ def test_query_returns_and_persists_generation_usage(tmp_path):
     assert response.json()["generation_usage"]["prompt_tokens"] == 80
     trace = client.get(f"/traces/{response.json()['trace_id']}").json()
     assert trace["generation_usage"]["estimated_cost_usd"] == 0.00003
+
+
+def test_trace_tradeoffs_endpoint_groups_queries_by_active_configuration(tmp_path):
+    client, _ = make_client(tmp_path)
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    first = client.post("/query", json={"question": "What does RAG combine?"})
+    assert first.status_code == 200
+
+    response = client.get("/traces/tradeoffs")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["group_count"] == 1
+    group = payload["groups"][0]
+    assert group["configuration"]["configuration"]["strategy"] == "custom"
+    assert group["trace_count"] == 1
+    assert group["mean_latency_ms"] >= 0
+    assert group["citation_rate"] == 1.0
+    assert group["mean_estimated_cost_usd"] is None
+
+
+def test_trace_tradeoffs_endpoint_validates_limit(tmp_path):
+    client, _ = make_client(tmp_path)
+    response = client.get("/traces/tradeoffs", params={"limit": 0})
+    assert response.status_code == 422
