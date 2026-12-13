@@ -12,7 +12,7 @@ dependencies = []
 
 [project.optional-dependencies]
 embeddings = [
-  "sentence-transformers>=3.0"
+  "sentence-transformers>=6.3.0"
 ]
 generation = [
   "openai>=1.30"
