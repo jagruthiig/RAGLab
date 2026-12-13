@@ -257,7 +257,7 @@ def create_app(
                 "latency_ms": duration_ms,
                 "stages": [{"name": "pipeline", "duration_ms": duration_ms,
                             "status": "error", "error_type": type(exc).__name__}],
-                "error": {"type": type(exc).__name__, "message": str(exc)[:500]},
+                "error": {"type": type(exc).__name__, "message": "Pipeline execution raised an exception."},
             }
             save_trace(record, app.state.trace_dir)
             app.state.traces[trace_id] = record
