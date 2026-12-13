@@ -215,9 +215,8 @@ Each query response includes rule-based checks for empty retrieval, abstention d
 ## Pipeline traces
 
 Each successful query receives a trace ID and per-stage timings for retrieval,
-score filtering, prompt construction, and generation. The API keeps traces in
-process memory and exposes them at `GET /traces/{trace_id}`. Traces are lost
-when the API process restarts; this is an inspection aid, not durable telemetry.
+score filtering, prompt construction, and generation. Traces are persisted as
+local JSON files and exposed through `GET /traces` and `GET /traces/{trace_id}`.
 
 
 ## Trace history and observability
