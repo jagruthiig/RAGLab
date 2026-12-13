@@ -54,6 +54,14 @@ def test_settings_reject_missing_required_api_key(monkeypatch):
 def test_settings_accept_openai_provider(monkeypatch):
     monkeypatch.setenv("RAGLAB_GENERATOR", "openai")
     monkeypatch.setenv("RAGLAB_OPENAI_MODEL", "gpt-4o-mini")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-openai-key")
     settings = RuntimeSettings.from_env()
     assert settings.generator_provider == "openai"
     assert settings.openai_model == "gpt-4o-mini"
+
+
+def test_settings_reject_openai_provider_without_provider_key(monkeypatch):
+    monkeypatch.setenv("RAGLAB_GENERATOR", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="OPENAI_API_KEY is required"):
+        RuntimeSettings.from_env()
