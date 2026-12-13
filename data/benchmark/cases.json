@@ -59,7 +59,7 @@
       "id": "score-scale",
       "split": "development",
       "difficulty": "hard",
-      "query_type": "conceptual"
+      "query_type": "multi_source"
     },
     {
       "query": "How do vector embeddings represent the meaning of text?",
