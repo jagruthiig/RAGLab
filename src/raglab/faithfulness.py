@@ -13,8 +13,8 @@ from raglab.rag import RAGResponse
 
 Verdict = Literal["supported", "contradicted", "insufficient"]
 _VERDICTS = {"supported", "contradicted", "insufficient"}
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\\s+")
-_CITATION_PATTERN = re.compile(r"\\[([A-Za-z][A-Za-z0-9_-]*)\\]")
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+")
+_CITATION_PATTERN = re.compile(r"\[([A-Za-z][A-Za-z0-9_-]*)\]")
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +39,7 @@ class JudgeDecision:
     explanation: str
 
     def __post_init__(self) -> None:
-        if self.verdict not in _VERDICTS:
+        if not isinstance(self.verdict, str) or self.verdict not in _VERDICTS:
             raise ValueError("verdict must be supported, contradicted, or insufficient")
         if not isinstance(self.explanation, str):
             raise ValueError("explanation must be a string")
@@ -142,6 +142,8 @@ def evaluate_response_faithfulness(
             for citation in evidence_citations
         )
         decision = judge.judge_claim(claim, evidence)
+        if not isinstance(decision, JudgeDecision):
+            raise TypeError("judge_claim must return a JudgeDecision")
         judgments.append(
             ClaimJudgment(
                 claim=claim,
@@ -216,6 +218,8 @@ def validate_judge(
 
     for case in cases:
         decision = judge.judge_claim(case.claim, case.evidence)
+        if not isinstance(decision, JudgeDecision):
+            raise TypeError("judge_claim must return a JudgeDecision")
         actual = case.human_verdict
         predicted = decision.verdict
         confusion[actual][predicted] += 1
