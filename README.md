@@ -276,3 +276,6 @@ metrics are kept separate when their evaluation datasets differ. See
 ## Configuration recommendations
 
 The unified experiment report can feed a multi-objective shortlist through `POST /experiments/recommend-complete`. Set hard minimums for retrieval quality, answer relevance, and manually reviewed faithfulness, plus ceilings for generation latency and per-question cost. RAGLab reports eligible configurations and a Pareto-efficient subset rather than hiding trade-offs in a weighted score. Missing measurements fail a requested constraint. The shortlist is only meaningful when benchmark, corpus, generator, prompt, and runtime conditions are comparable.
+
+
+Benchmark validation also runs a reliability audit for duplicate or cross-split questions, reused evidence labels, and source/passage annotation mismatches. Metric audits preserve missing values and flag invalid numeric ranges instead of silently treating missing measurements as zero. See [docs/benchmark.md](docs/benchmark.md).
