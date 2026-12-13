@@ -19,6 +19,18 @@
     {
       "question": "How do we judge whether the first relevant result is near the top?",
       "reference_answer": "Mean reciprocal rank averages the reciprocal of the rank of the first relevant result across queries."
+    },
+    {
+      "question": "What signals does BM25 use?",
+      "reference_answer": "BM25 scores documents using term frequency, inverse document frequency, and document length normalization."
+    },
+    {
+      "question": "Why can't a reranker recover a passage that the first-stage retriever missed?",
+      "reference_answer": "A reranker only reorders the candidate passages supplied by the first-stage retriever, so it cannot recover missing evidence."
+    },
+    {
+      "question": "How does Reciprocal Rank Fusion combine dense and keyword retrieval?",
+      "reference_answer": "Reciprocal Rank Fusion combines rankings using the reciprocal of each result's rank plus a constant."
     }
   ]
 }
