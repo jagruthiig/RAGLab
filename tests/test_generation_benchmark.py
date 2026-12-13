@@ -83,3 +83,40 @@ def test_benchmark_rejects_non_pipeline_response(tmp_path):
             return "not a response"
     with pytest.raises(TypeError, match="non-RAGResponse"):
         run_generation_benchmark({"invalid": InvalidPipeline()}, ["Question?"], tmp_path)
+
+
+
+def test_benchmark_aggregates_provider_usage_and_estimated_cost(tmp_path):
+    from raglab.rag import GenerationUsage
+
+    class UsagePipeline(FakePipeline):
+        def answer(self, question):
+            response = super().answer(question)
+            return RAGResponse(
+                question=response.question,
+                answer=response.answer,
+                citations=response.citations,
+                retrieved=response.retrieved,
+                abstained=response.abstained,
+                latency_ms=response.latency_ms,
+                generation_usage=GenerationUsage(
+                    prompt_tokens=100,
+                    completion_tokens=20,
+                    total_tokens=120,
+                    provider="test",
+                    model="fake-model",
+                    estimated_cost_usd=0.001,
+                ),
+            )
+
+    result = run_generation_benchmark(
+        {"with_usage": UsagePipeline()},
+        ["Question one?", "Question two?"],
+        tmp_path,
+    )
+    metrics = result["results"]["with_usage"]["metrics"]
+    assert metrics["prompt_tokens_total"] == 200.0
+    assert metrics["completion_tokens_total"] == 40.0
+    assert metrics["total_tokens_total"] == 240.0
+    assert metrics["estimated_generation_cost_usd"] == pytest.approx(0.002)
+    assert metrics["responses_with_cost"] == 2.0
