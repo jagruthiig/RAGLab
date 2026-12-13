@@ -194,7 +194,7 @@ The answer-evaluation module checks whether inline labels such as `[S1]` refer t
 
 ## Evaluate generated answers
 
-The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, claim-level review, abstention metrics against explicit answerability labels, and an integrated `evaluate_rag_run` report with citation, answer relevance, abstention, and latency metrics. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, abstention metrics against explicit answerability labels, and an integrated `evaluate_rag_run` report. A separate claim-level faithfulness module compares generated claims with retrieved evidence and can validate an automated judge against human-labelled examples. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
 
 
 ## Run the API
