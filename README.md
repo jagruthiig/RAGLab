@@ -262,3 +262,12 @@ then compare answer relevance, citation structure, abstention behavior, latency,
 usage, and estimated generation cost. The FastAPI endpoint is
 `POST /experiments/generation-run`; the Retrieval lab tab exposes the same workflow.
 See [the generation benchmark notes](docs/generation-benchmark.md).
+
+
+## Unified experiment reporting
+
+The API endpoint `GET /experiments/report` and Retrieval lab dashboard bring
+retrieval benchmark runs, generated-answer benchmark runs, and manually reviewed
+query traces into one configuration-level report. Retrieval and generation
+metrics are kept separate when their evaluation datasets differ. See
+[docs/api.md](docs/api.md) and [docs/dashboard.md](docs/dashboard.md).
