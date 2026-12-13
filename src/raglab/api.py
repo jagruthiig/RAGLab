@@ -257,8 +257,11 @@ def create_app(
             document = load_text_file(stored_path, source=original_name)
             if document.id in app.state.documents:
                 continue
-            chunks = chunk_document(document, chunk_size=app.state.chunk_size,
-                                    chunk_overlap=app.state.chunk_overlap)
+            chunks = chunk_document(
+                document,
+                chunk_size=app.state.chunk_size,
+                chunk_overlap=app.state.chunk_overlap,
+            )
             pipeline.retriever.add_chunks(chunks)
             app.state.chunks.extend(chunks)
             app.state.documents[document.id] = UploadResponse(
@@ -319,7 +322,10 @@ def create_app(
                 document, chunk_size=app.state.chunk_size,
                 chunk_overlap=app.state.chunk_overlap,
             )
-            metadata_path.write_text(json.dumps({"filename": original_name}, ensure_ascii=False), encoding="utf-8")
+            metadata_path.write_text(
+                json.dumps({"filename": original_name}, ensure_ascii=False),
+                encoding="utf-8",
+            )
             active.retriever.add_chunks(chunks)
         except HTTPException:
             stored_path.unlink(missing_ok=True)
