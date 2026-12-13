@@ -7,7 +7,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from raglab.chunking import Chunk
 from raglab.vector_store import SearchResult
 
 
