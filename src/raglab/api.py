@@ -63,6 +63,14 @@ class RepeatedExperimentRequest(BaseModel):
     seed: int | None = Field(default=None, ge=0)
 
 
+class StatisticalComparisonRequest(BaseModel):
+    first_group_id: str = Field(min_length=1, max_length=64)
+    second_group_id: str = Field(min_length=1, max_length=64)
+    metric: str = Field(default="recall@3", min_length=1, max_length=64)
+    bootstrap_samples: int = Field(default=5000, ge=100, le=50000)
+    seed: int = 42
+
+
 class OptimizationRecommendationRequest(BaseModel):
     quality_metric: str = Field(default="passage_coverage@3", min_length=1, max_length=64)
     max_latency_ms: float | None = Field(default=None, gt=0)
@@ -396,6 +404,26 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Repeated experiment failed.") from exc
+
+
+    @app.post("/experiments/statistical-compare")
+    def statistical_compare(request: StatisticalComparisonRequest) -> dict[str, object]:
+        """Compare two repeated-run groups using paired query-level bootstrap."""
+        from raglab.experiments import load_experiment_history
+        from raglab.statistical_comparison import compare_repeated_groups
+
+        try:
+            records = load_experiment_history(app.state.experiment_dir)
+            return compare_repeated_groups(
+                records,
+                request.first_group_id,
+                request.second_group_id,
+                request.metric,
+                bootstrap_samples=request.bootstrap_samples,
+                seed=request.seed,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/experiments/history")
     def experiment_history() -> list[dict[str, object]]:
