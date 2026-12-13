@@ -342,6 +342,85 @@ try:
                     use_container_width=True, hide_index=True,
                 )
 
+
+                st.divider()
+                st.subheader("Statistically compare repeated runs")
+                grouped_runs = {}
+                for item in history:
+                    metadata = item.get("metadata", {})
+                    group_id = metadata.get("run_group_id") if isinstance(metadata, dict) else None
+                    if group_id:
+                        grouped_runs.setdefault(group_id, []).append(item)
+                eligible_groups = {
+                    group_id: items for group_id, items in grouped_runs.items()
+                    if len(items) >= 1
+                }
+                if len(eligible_groups) >= 2:
+                    group_labels = {
+                        f"{items[0]['name']} · {len(items)} run(s) · {group_id[:8]}": group_id
+                        for group_id, items in eligible_groups.items()
+                    }
+                    labels = list(group_labels)
+                    first_group_label = st.selectbox(
+                        "Baseline repeated-run group", labels, index=0,
+                        key="statistics_first_group",
+                    )
+                    second_group_label = st.selectbox(
+                        "Candidate repeated-run group", labels, index=1,
+                        key="statistics_second_group",
+                    )
+                    statistical_metric = st.selectbox(
+                        "Metric to test",
+                        ["recall@1", "recall@3", "ndcg@1", "ndcg@3", "mrr"],
+                        key="statistics_metric",
+                    )
+                    bootstrap_samples = st.number_input(
+                        "Bootstrap samples", min_value=100, max_value=50000,
+                        value=5000, step=500, key="bootstrap_samples",
+                    )
+                    if st.button(
+                        "Run paired statistical comparison",
+                        disabled=group_labels[first_group_label] == group_labels[second_group_label],
+                    ):
+                        response = client.post(
+                            "/experiments/statistical-compare",
+                            json={
+                                "first_group_id": group_labels[first_group_label],
+                                "second_group_id": group_labels[second_group_label],
+                                "metric": statistical_metric,
+                                "bootstrap_samples": int(bootstrap_samples),
+                                "seed": 42,
+                            },
+                        )
+                        response.raise_for_status()
+                        st.session_state["statistical_comparison"] = response.json()
+
+                    statistical_result = st.session_state.get("statistical_comparison")
+                    if statistical_result:
+                        st.write(
+                            f"Mean paired difference (candidate − baseline): "
+                            f"{statistical_result['mean_paired_difference']:.4f}"
+                        )
+                        interval = statistical_result["confidence_interval_95"]
+                        st.write(
+                            f"95% bootstrap confidence interval: "
+                            f"[{interval['lower']:.4f}, {interval['upper']:.4f}]"
+                        )
+                        st.write(
+                            f"Two-sided bootstrap p-value: "
+                            f"{statistical_result['bootstrap_p_value']:.4f}"
+                        )
+                        st.caption(
+                            f"{statistical_result['paired_query_count']} paired questions · "
+                            f"{statistical_result['bootstrap_samples']} bootstrap samples"
+                        )
+                        st.info(statistical_result["interpretation"])
+                else:
+                    st.caption(
+                        "Save at least two repeated-run groups, then refresh history "
+                        "to compare them statistically."
+                    )
+
                 st.divider()
                 st.subheader("Inspect an experiment")
                 run_options = {
