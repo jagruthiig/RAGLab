@@ -66,6 +66,45 @@ try:
                     with st.expander(f"Pipeline trace · {answer['trace_id'][:8]}"):
                         st.dataframe(answer.get("stages", []), use_container_width=True, hide_index=True)
                         st.caption("Stage timings are measured inside the RAG pipeline; they exclude HTTP overhead.")
+            st.divider()
+            st.subheader("Trace history")
+            history_response = client.get("/traces", params={"limit": 100})
+            history_response.raise_for_status()
+            history_payload = history_response.json()
+            summary = history_payload.get("summary", {})
+            st.caption(
+                f"{summary.get('trace_count', 0)} traces · "
+                f"{summary.get('failed_trace_count', 0)} failed"
+            )
+            stage_summary = summary.get("stages", {})
+            if stage_summary:
+                st.dataframe(
+                    [{"stage": name, **values} for name, values in stage_summary.items()],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            trace_rows = history_payload.get("traces", [])
+            status_filter = st.selectbox(
+                "Filter traces", ["all", "success", "error"], key="trace_status_filter"
+            )
+            visible_traces = [
+                item for item in trace_rows
+                if status_filter == "all" or item.get("status") == status_filter
+            ]
+            if visible_traces:
+                st.dataframe(
+                    [{
+                        "trace_id": item.get("trace_id", "")[:8],
+                        "status": item.get("status"),
+                        "latency_ms": item.get("latency_ms"),
+                        "timestamp": item.get("timestamp"),
+                    } for item in visible_traces],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.caption("No traces match this filter.")
+
                 diagnostics = answer.get("diagnostics", [])
                 if diagnostics:
                     with st.expander(f"Response diagnostics ({len(diagnostics)})", expanded=True):
