@@ -788,3 +788,26 @@ def test_environment_can_enable_local_pipeline_without_paid_provider(monkeypatch
     assert answer.status_code == 200
     assert "BM25" in answer.json()["answer"]
     assert answer.json()["citations"][0]["source"] == "local.md"
+
+
+def test_api_key_protects_application_routes_but_not_health(monkeypatch, tmp_path):
+    monkeypatch.setenv("RAGLAB_API_KEY", "test-secret-key")
+    monkeypatch.setenv("RAGLAB_REQUIRE_API_KEY", "true")
+    monkeypatch.setenv("RAGLAB_UPLOAD_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("RAGLAB_EXPERIMENT_DIR", str(tmp_path / "runs"))
+    client = TestClient(create_app())
+
+    assert client.get("/health").status_code == 200
+    assert client.get("/documents").status_code == 401
+    assert client.get("/documents", headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.get("/documents", headers={"X-API-Key": "test-secret-key"}).status_code == 200
+    assert client.get("/documents", headers={"Authorization": "Bearer test-secret-key"}).status_code == 200
+
+
+def test_required_api_key_fails_fast_when_missing(monkeypatch):
+    monkeypatch.setenv("RAGLAB_REQUIRE_API_KEY", "true")
+    monkeypatch.delenv("RAGLAB_API_KEY", raising=False)
+    import pytest
+
+    with pytest.raises(ValueError, match="RAGLAB_API_KEY is required"):
+        create_app()
