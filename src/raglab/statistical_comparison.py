@@ -55,10 +55,12 @@ def compare_repeated_groups(
         second_group_id: [],
     }
     for record in records:
+        if not isinstance(record, Mapping):
+            continue
         metadata = record.get("metadata", {})
         if isinstance(metadata, Mapping):
             group_id = metadata.get("run_group_id")
-            if group_id in groups:
+            if isinstance(group_id, str) and group_id in groups:
                 groups[group_id].append(record)
 
     if not groups[first_group_id] or not groups[second_group_id]:
