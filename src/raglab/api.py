@@ -97,6 +97,7 @@ class TraceStageOutput(BaseModel):
     name: str
     duration_ms: float
     status: Literal['success', 'skipped']
+    details: dict[str, object] | None = None
 
 
 class QueryResponse(BaseModel):
@@ -272,7 +273,7 @@ def create_app(
                 "status": "success",
                 "latency_ms": response.latency_ms,
                 "stages": [
-                    {"name": stage.name, "duration_ms": stage.duration_ms, "status": stage.status}
+                    {"name": stage.name, "duration_ms": stage.duration_ms, "status": stage.status, "details": dict(stage.details or {})}
                     for stage in response.trace.stages
                 ],
             }
@@ -293,7 +294,7 @@ def create_app(
             ],
             trace_id=response.trace.trace_id if response.trace else "",
             stages=[
-                TraceStageOutput(name=stage.name, duration_ms=stage.duration_ms, status=stage.status)
+                TraceStageOutput(name=stage.name, duration_ms=stage.duration_ms, status=stage.status, details=dict(stage.details or {}))
                 for stage in (response.trace.stages if response.trace else ())
             ],
         )
