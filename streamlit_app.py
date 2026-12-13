@@ -446,7 +446,7 @@ try:
             )
             rec_quality = st.selectbox(
                 "Primary answer-quality metric",
-                ["answer_relevance_f1_mean", "answer_relevance_f1"],
+                ["answer_relevance_f1_mean"],
                 key="complete_rec_quality",
             )
             rec_min_faithfulness = st.number_input(
