@@ -11,12 +11,18 @@ def test_settings_read_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("RAGLAB_TRACE_DIR", str(tmp_path / "traces"))
     monkeypatch.setenv("RAGLAB_CHUNK_SIZE", "800")
     monkeypatch.setenv("RAGLAB_CHUNK_OVERLAP", "80")
+    monkeypatch.setenv("RAGLAB_RETRIEVAL_STRATEGY", "bm25")
+    monkeypatch.setenv("RAGLAB_TOP_K", "7")
+    monkeypatch.setenv("RAGLAB_ENABLE_DEFAULT_PIPELINE", "true")
     settings = RuntimeSettings.from_env()
     assert settings.upload_dir == tmp_path / "uploads"
     assert settings.experiment_dir == tmp_path / "runs"
     assert settings.trace_dir == tmp_path / "traces"
     assert settings.chunk_size == 800
     assert settings.chunk_overlap == 80
+    assert settings.retrieval_strategy == "bm25"
+    assert settings.top_k == 7
+    assert settings.enable_default_pipeline is True
 
 
 def test_settings_reject_invalid_chunk_configuration(monkeypatch):
@@ -29,4 +35,10 @@ def test_settings_reject_invalid_chunk_configuration(monkeypatch):
 def test_settings_reject_non_integer_chunk_size(monkeypatch):
     monkeypatch.setenv("RAGLAB_CHUNK_SIZE", "large")
     with pytest.raises(ValueError, match="integer"):
+        RuntimeSettings.from_env()
+
+
+def test_settings_reject_unsupported_default_retrieval_strategy(monkeypatch):
+    monkeypatch.setenv("RAGLAB_RETRIEVAL_STRATEGY", "dense")
+    with pytest.raises(ValueError, match="only bm25"):
         RuntimeSettings.from_env()
