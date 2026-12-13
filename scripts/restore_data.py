@@ -29,7 +29,7 @@ def restore_backup(
             relative = PurePosixPath(info.filename)
             if relative.is_absolute() or ".." in relative.parts or not relative.parts:
                 raise ValueError(f"Unsafe backup path: {info.filename}")
-            if relative.parts[0] not in roots:
+            if relative.parts[0] not in roots or len(relative.parts) < 2:
                 raise ValueError(f"Unexpected backup path: {info.filename}")
             mode = info.external_attr >> 16
             if stat.S_ISLNK(mode):
