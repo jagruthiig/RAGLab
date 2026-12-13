@@ -257,3 +257,14 @@ The evaluation is saved back into the trace JSON record.
 New successful traces persist the generated answer and citation text so that
 they can be reviewed later. Treat the trace directory as sensitive local data.
 Older traces without these fields return a conflict response.
+
+
+## End-to-end generation benchmark
+
+Use `POST /experiments/generation-run` to compare full answer-generation pipelines.
+The request accepts retrieval strategies, top-k, an optional hybrid reranker, and
+a dataset selector (`reference` or `answerability`). Each configuration reuses
+the active pipeline's generator and the fixed benchmark corpus, while building
+its own retriever. Results are written under
+`reports/experiments/generation/`; each record contains generated answers and
+cited passage text, so treat these files as potentially sensitive.
