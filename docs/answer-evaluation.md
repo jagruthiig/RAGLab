@@ -242,3 +242,45 @@ explicitly disallowed. Model verdicts are still fallible: test the selected
 model, prompt, and settings against a larger human-labelled set before using
 scores for comparisons or release decisions. A judge should never be treated
 as ground truth merely because it returns structured JSON.
+
+
+## 4. Evaluate a saved query trace
+
+The API persists the generated answer and its citation records with each new
+successful trace. A reviewer can attach a reference answer and/or claim-level
+support assessments:
+
+```http
+POST /traces/{trace_id}/evaluate
+Content-Type: application/json
+```
+
+Example body:
+
+```json
+{
+  "reference_answer": "BM25 uses term frequency and inverse document frequency.",
+  "claim_assessments": [
+    {
+      "claim": "BM25 uses term frequency.",
+      "is_supported": true,
+      "evidence_chunk_ids": ["chunk-id-from-the-trace"]
+    }
+  ]
+}
+```
+
+The response includes citation validity, citation coverage, citation
+precision, optional reference-answer token-overlap precision/recall/F1,
+optional claim-level grounding, and estimated cost. When reviewed claims are
+available, it also reports estimated cost per supported claim.
+
+The reviewer supplies the support labels. RAGLab verifies that the referenced
+chunk IDs belong to the trace, but it does not decide whether a claim is
+entailed by a passage. Token overlap is not semantic correctness. Older traces
+created before answer text and citation content were persisted cannot be
+evaluated by this endpoint.
+
+Because traces now retain generated answers and cited passage text, keep the
+local trace directory private and avoid using sensitive documents in this
+prototype.
