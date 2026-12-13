@@ -4,12 +4,15 @@ import pytest
 
 from raglab.answer_evaluation import (
     AnswerReferenceCase,
+    AnswerabilityCase,
     ClaimAssessment,
     answer_relevance,
     compare_answer_runs,
+    evaluate_abstention,
     evaluate_answer,
     evaluate_claim_support,
     load_answer_cases,
+    load_answerability_cases,
     validate_citations,
 )
 from raglab.rag import RAGResponse, SourceCitation
@@ -158,3 +161,66 @@ def test_claim_marked_supported_without_evidence_is_not_counted(citations):
     assert result.faithfulness == 0.0
     assert result.unsupported_claims == ("Unsupported claim.",)
     assert result.invalid_evidence_claims == ("Unsupported claim.",)
+
+
+def test_abstention_metrics_distinguish_false_answers_and_false_abstentions():
+    cases = [
+        AnswerabilityCase("Answerable one?", True),
+        AnswerabilityCase("Unanswerable one?", False),
+        AnswerabilityCase("Answerable two?", True),
+        AnswerabilityCase("Unanswerable two?", False),
+    ]
+    responses = [
+        RAGResponse(cases[0].question, "Answer [S1].", (), (), False),
+        RAGResponse(cases[1].question, "I don't know.", (), (), True),
+        RAGResponse(cases[2].question, "I don't know.", (), (), True),
+        RAGResponse(cases[3].question, "Unsupported guess.", (), (), False),
+    ]
+
+    result = evaluate_abstention(responses, cases)
+
+    assert (result.true_positive, result.false_positive) == (1, 1)
+    assert (result.false_negative, result.true_negative) == (1, 1)
+    assert result.accuracy == pytest.approx(0.5)
+    assert result.abstention_precision == pytest.approx(0.5)
+    assert result.abstention_recall == pytest.approx(0.5)
+    assert result.abstention_f1 == pytest.approx(0.5)
+    assert result.false_answer_rate == pytest.approx(0.5)
+    assert result.false_abstention_rate == pytest.approx(0.5)
+
+
+def test_abstention_evaluation_rejects_mismatched_question_order():
+    cases = [AnswerabilityCase("Expected?", False)]
+    responses = [RAGResponse("Different?", "Answer", (), (), False)]
+    with pytest.raises(ValueError, match="case order"):
+        evaluate_abstention(responses, cases)
+
+
+def test_load_answerability_cases_supports_split_filtering(tmp_path):
+    path = tmp_path / "answerability.json"
+    path.write_text(
+        json.dumps({
+            "cases": [
+                {"question": "Q1?", "answerable": True, "split": "development"},
+                {"question": "Q2?", "answerable": False, "split": "test"},
+            ]
+        }),
+        encoding="utf-8",
+    )
+
+    cases = load_answerability_cases(path, split="development")
+
+    assert cases == [AnswerabilityCase("Q1?", True, "development")]
+    with pytest.raises(ValueError, match="no cases"):
+        load_answerability_cases(path, split="train")
+
+
+def test_repository_answerability_dataset_loads():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    cases = load_answerability_cases(root / "data" / "benchmark" / "answerability_cases.json")
+
+    assert len(cases) == 6
+    assert sum(case.answerable for case in cases) == 3
+    assert sum(not case.answerable for case in cases) == 3
