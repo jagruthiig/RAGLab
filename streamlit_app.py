@@ -62,6 +62,16 @@ try:
                 answer = response.json()
                 st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
                 st.caption(f"End-to-end latency: {answer['latency_ms']:.1f} ms")
+                diagnostics = answer.get("diagnostics", [])
+                if diagnostics:
+                    with st.expander(f"Response diagnostics ({len(diagnostics)})", expanded=True):
+                        for item in diagnostics:
+                            st.write(f"**{item['severity'].upper()} · {item['code']}**")
+                            st.caption(item["message"])
+                            if item.get("evidence"):
+                                st.json(item["evidence"])
+                else:
+                    st.success("No rule-based response issues detected.")
                 for citation in answer["citations"]:
                     with st.expander(
                         f"{citation['label']} · {citation['source']} · {citation['chunk_id']}"
