@@ -22,6 +22,7 @@ from raglab.observability import (
 )
 from raglab.rag import RAGPipeline, RAGResponse, SourceCitation
 from raglab.retrieval import DenseRetriever
+from raglab.settings import RuntimeSettings
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 ALLOWED_SUFFIXES = {".txt", ".md"}
@@ -194,13 +195,19 @@ def _build_retriever(strategy: str, *, rerank: bool = False, candidate_k: int = 
 def create_app(
     pipeline: RAGPipeline | None = None,
     *,
-    upload_dir: str | Path = "data/uploads",
-    experiment_dir: str | Path = "reports/experiments",
+    upload_dir: str | Path | None = None,
+    experiment_dir: str | Path | None = None,
     trace_dir: str | Path | None = None,
-    chunk_size: int = 500,
-    chunk_overlap: int = 50,
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
 ) -> FastAPI:
     """Create an API around a configured pipeline and a rebuildable in-memory corpus."""
+    defaults = RuntimeSettings.from_env()
+    upload_dir = upload_dir if upload_dir is not None else defaults.upload_dir
+    experiment_dir = experiment_dir if experiment_dir is not None else defaults.experiment_dir
+    trace_dir = trace_dir if trace_dir is not None else defaults.trace_dir
+    chunk_size = chunk_size if chunk_size is not None else defaults.chunk_size
+    chunk_overlap = chunk_overlap if chunk_overlap is not None else defaults.chunk_overlap
     if chunk_size <= 0:
         raise ValueError("chunk_size must be greater than 0")
     if chunk_overlap < 0 or chunk_overlap >= chunk_size:
@@ -227,6 +234,15 @@ def create_app(
         "rerank": False,
         "candidate_k": 20,
     }
+
+    @app.get("/ready")
+    def readiness() -> dict[str, object]:
+        """Report HTTP service readiness, not successful pipeline configuration."""
+        return {
+            "status": "ready",
+            "pipeline_configured": app.state.pipeline is not None,
+            "query_service_available": app.state.pipeline is not None,
+        }
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
