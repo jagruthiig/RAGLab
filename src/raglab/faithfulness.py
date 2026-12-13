@@ -99,6 +99,11 @@ class JudgeValidation:
     disagreements: tuple[str, ...]
 
 
+def _clean_claim_sentence(sentence: str) -> str:
+    without_citations = _CITATION_PATTERN.sub("", sentence)
+    return re.sub(r"\\s+([.!?])", r"\\1", without_citations).strip(" \\t-")
+
+
 def extract_claims(answer: str) -> tuple[str, ...]:
     """Split an answer into sentence-sized claim candidates.
 
@@ -110,7 +115,7 @@ def extract_claims(answer: str) -> tuple[str, ...]:
     return tuple(
         claim
         for sentence in _SENTENCE_SPLIT.split(answer.strip())
-        if (claim := _CITATION_PATTERN.sub("", sentence).strip(" \\t-"))
+        if (claim := _clean_claim_sentence(sentence))
     )
 
 
@@ -130,7 +135,7 @@ def evaluate_response_faithfulness(
             (
                 sentence.strip()
                 for sentence in _SENTENCE_SPLIT.split(response.answer.strip())
-                if claim in _CITATION_PATTERN.sub("", sentence)
+                if claim == _clean_claim_sentence(sentence)
             ),
             claim,
         )
