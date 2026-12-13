@@ -6,15 +6,20 @@ import pytest
 
 from raglab.benchmark import (
     compare_retrievers,
-    load_passage_benchmark_cases,
     format_comparison,
     load_benchmark_cases,
+    load_passage_benchmark_cases,
     load_source_benchmark_cases,
     validate_benchmark_dataset,
 )
 from raglab.chunking import Chunk
 from raglab.documents import Document
-from raglab.evaluation import EvaluationCase, PassageEvaluationCase, PassageJudgment, SourceEvaluationCase
+from raglab.evaluation import (
+    EvaluationCase,
+    PassageEvaluationCase,
+    PassageJudgment,
+    SourceEvaluationCase,
+)
 from raglab.vector_store import SearchResult
 
 
