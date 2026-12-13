@@ -1,6 +1,7 @@
 """Tests for benchmark loading and comparison."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -13,7 +14,7 @@ from raglab.benchmark import (
     validate_benchmark_dataset,
 )
 from raglab.chunking import Chunk
-from raglab.documents import Document
+from raglab.documents import Document, load_directory
 from raglab.evaluation import (
     EvaluationCase,
     PassageEvaluationCase,
@@ -297,3 +298,19 @@ def test_validate_benchmark_dataset_rejects_duplicate_case_ids(tmp_path):
 
     with pytest.raises(ValueError, match="Duplicate benchmark case id"):
         validate_benchmark_dataset(path, [document])
+
+
+def test_repository_benchmark_dataset_passes_validation():
+    root = Path(__file__).resolve().parents[1]
+    documents = load_directory(root / "data" / "benchmark" / "documents")
+
+    report = validate_benchmark_dataset(
+        root / "data" / "benchmark" / "cases.json",
+        documents,
+    )
+
+    assert len(documents) == 8
+    assert report["case_count"] == 13
+    assert report["passage_judgment_count"] == 13
+    assert report["split_counts"]["development"] == 13
+    assert report["has_held_out_test_split"] is False
