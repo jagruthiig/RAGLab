@@ -61,6 +61,7 @@ try:
                 response.raise_for_status()
                 answer = response.json()
                 st.warning(answer["answer"]) if answer["abstained"] else st.write(answer["answer"])
+                st.caption(f"End-to-end latency: {answer['latency_ms']:.1f} ms")
                 for citation in answer["citations"]:
                     with st.expander(
                         f"{citation['label']} · {citation['source']} · {citation['chunk_id']}"
