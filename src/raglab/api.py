@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from time import perf_counter
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
