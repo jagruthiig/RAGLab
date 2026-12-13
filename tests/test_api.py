@@ -34,7 +34,13 @@ class FakeGenerator:
 def make_client(tmp_path):
     retriever = FakeRetriever()
     pipeline = RAGPipeline(retriever, FakeGenerator())
-    app = create_app(pipeline, upload_dir=tmp_path / "uploads", chunk_size=100)
+    app = create_app(
+        pipeline,
+        upload_dir=tmp_path / "uploads",
+        experiment_dir=tmp_path / "experiments",
+        trace_dir=tmp_path / "traces",
+        chunk_size=100,
+    )
     return TestClient(app), retriever
 
 
@@ -156,7 +162,7 @@ def test_bm25_experiment_endpoint_saves_history(tmp_path):
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["benchmark_documents"] == 4
+    assert payload["benchmark_documents"] == 8
     assert payload["benchmark_queries"] == 5
     assert "bm25" in payload["results"]
     assert "recall@1" in payload["results"]["bm25"]["metrics"]
