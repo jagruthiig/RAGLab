@@ -242,11 +242,14 @@ class OpenAIChatGenerator:
         temperature: float = 0.0,
         input_cost_per_million_tokens: float | None = None,
         output_cost_per_million_tokens: float | None = None,
+        timeout_seconds: float = 30.0,
     ) -> None:
         if not isinstance(model, str) or not model.strip():
             raise ValueError("model must be a non-empty string")
         if not 0 <= temperature <= 2:
             raise ValueError("temperature must be between 0 and 2")
+        if not math.isfinite(timeout_seconds) or timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be a positive finite number")
         for label, rate in (
             ("input_cost_per_million_tokens", input_cost_per_million_tokens),
             ("output_cost_per_million_tokens", output_cost_per_million_tokens),
@@ -267,9 +270,10 @@ class OpenAIChatGenerator:
 
         self.model = model
         self.temperature = temperature
+        self.timeout_seconds = timeout_seconds
         self.input_cost_per_million_tokens = input_cost_per_million_tokens
         self.output_cost_per_million_tokens = output_cost_per_million_tokens
-        self._client = OpenAI(api_key=api_key)
+        self._client = OpenAI(api_key=api_key, timeout=timeout_seconds, max_retries=2)
 
     def generate(self, prompt: str) -> str:
         """Send a grounded prompt and return only the generated text."""
