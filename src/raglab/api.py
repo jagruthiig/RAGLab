@@ -87,6 +87,7 @@ class QueryResponse(BaseModel):
     question: str
     answer: str
     abstained: bool
+    latency_ms: float
     citations: list[CitationOutput]
 
 
@@ -226,7 +227,10 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Retrieval or generation failed.") from exc
         return QueryResponse(
-            question=response.question, answer=response.answer, abstained=response.abstained,
+            question=response.question,
+            answer=response.answer,
+            abstained=response.abstained,
+            latency_ms=response.latency_ms,
             citations=[
                 CitationOutput(label=c.label, chunk_id=c.chunk_id, source=c.source, text=c.text)
                 for c in response.citations
