@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import math
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal, Protocol
@@ -252,7 +253,7 @@ class OpenAIChatGenerator:
         ):
             if rate is not None and (
                 isinstance(rate, bool) or not isinstance(rate, (int, float))
-                or rate < 0
+                or not math.isfinite(rate) or rate < 0
             ):
                 raise ValueError(f"{label} must be a non-negative number or None")
 
@@ -292,6 +293,12 @@ class OpenAIChatGenerator:
         prompt_tokens = getattr(raw_usage, "prompt_tokens", None)
         completion_tokens = getattr(raw_usage, "completion_tokens", None)
         total_tokens = getattr(raw_usage, "total_tokens", None)
+        if (
+            total_tokens is None
+            and prompt_tokens is not None
+            and completion_tokens is not None
+        ):
+            total_tokens = prompt_tokens + completion_tokens
         token_values = (prompt_tokens, completion_tokens, total_tokens)
         if any(
             value is not None and (
