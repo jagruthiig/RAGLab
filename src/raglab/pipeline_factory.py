@@ -46,7 +46,7 @@ def build_configured_pipeline(settings) -> RAGPipeline:
     elif settings.generator_provider == "openai":
         from raglab.rag import OpenAIChatGenerator
 
-        generator = OpenAIChatGenerator(model=settings.openai_model, api_key=settings.api_key)
+        generator = OpenAIChatGenerator(model=settings.openai_model, api_key=settings.openai_api_key)
     else:
         raise ValueError(f"Unsupported generator provider: {settings.generator_provider}")
     return RAGPipeline(BM25Retriever(), generator, top_k=settings.top_k)
