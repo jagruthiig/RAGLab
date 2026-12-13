@@ -318,12 +318,15 @@ class OpenAIChatGenerator:
                 prompt_tokens * self.input_cost_per_million_tokens
                 + completion_tokens * self.output_cost_per_million_tokens
             ) / 1_000_000
-        usage = GenerationUsage(
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_tokens=total_tokens,
-            provider="openai",
-            model=self.model,
-            estimated_cost_usd=estimated_cost,
+        usage = (
+            GenerationUsage(
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                total_tokens=total_tokens,
+                provider="openai",
+                model=self.model,
+                estimated_cost_usd=estimated_cost,
+            )
+            if raw_usage is not None else None
         )
         return GenerationResult(text=content, usage=usage)
