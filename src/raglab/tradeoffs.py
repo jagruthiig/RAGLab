@@ -52,6 +52,7 @@ def analyze_trace_tradeoffs(
         citation_counts: list[int] = []
         diagnostic_healthy: list[bool] = []
         abstentions = 0
+        abstention_observations = 0
         successful = 0
         failed = 0
         for row in rows:
@@ -59,8 +60,10 @@ def analyze_trace_tradeoffs(
                 failed += 1
             elif row.get("status") == "success":
                 successful += 1
-            if row.get("abstained") is True:
-                abstentions += 1
+            if isinstance(row.get("abstained"), bool):
+                abstention_observations += 1
+                if row["abstained"]:
+                    abstentions += 1
             citations = row.get("citation_count")
             if isinstance(citations, int) and not isinstance(citations, bool) and citations >= 0:
                 citation_counts.append(citations)
@@ -98,7 +101,10 @@ def analyze_trace_tradeoffs(
                 if citation_counts else None
             ),
             "mean_citations": mean(citation_counts) if citation_counts else None,
-            "abstention_rate": abstentions / len(rows) if rows else 0.0,
+            "abstention_rate": (
+                abstentions / abstention_observations
+                if abstention_observations else None
+            ),
             "diagnostic_healthy_rate": (
                 sum(diagnostic_healthy) / len(diagnostic_healthy)
                 if diagnostic_healthy else None
