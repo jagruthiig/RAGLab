@@ -101,7 +101,7 @@ class JudgeValidation:
 
 def _clean_claim_sentence(sentence: str) -> str:
     without_citations = _CITATION_PATTERN.sub("", sentence)
-    return re.sub(r"\\s+([.!?])", r"\\1", without_citations).strip(" \\t-")
+    return re.sub(r"\s+([.!?])", r"\1", without_citations).strip(" \\t-")
 
 
 def extract_claims(answer: str) -> tuple[str, ...]:
