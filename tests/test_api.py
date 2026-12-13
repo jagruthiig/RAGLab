@@ -865,3 +865,31 @@ def test_delete_document_removes_file_and_rebuilds_index(tmp_path):
 def test_delete_unknown_document_returns_404(tmp_path):
     client, _ = make_client(tmp_path)
     assert client.delete(f"/documents/{'a' * 32}").status_code == 404
+
+
+
+def test_query_selection_distinguishes_documents_with_the_same_filename(tmp_path):
+    client, _ = make_client(tmp_path)
+    first = client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", b"Evidence about apples.", "text/plain")},
+    ).json()
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.txt", b"Evidence about oranges.", "text/plain")},
+    )
+
+    response = client.post(
+        "/query",
+        json={
+            "question": "What evidence is available?",
+            "document_ids": [first["document_id"]],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["citations"]
+    assert all(
+        citation["text"] == "Evidence about apples."
+        for citation in response.json()["citations"]
+    )
