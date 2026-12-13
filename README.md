@@ -279,3 +279,6 @@ The unified experiment report can feed a multi-objective shortlist through `POST
 
 
 Benchmark validation also runs a reliability audit for duplicate or cross-split questions, reused evidence labels, and source/passage annotation mismatches. Metric audits preserve missing values and flag invalid numeric ranges instead of silently treating missing measurements as zero. See [docs/benchmark.md](docs/benchmark.md).
+
+
+Human benchmark annotations can be created independently from existing labels and checked for source/passage consistency and inter-annotator agreement. See [the annotation workflow](docs/benchmark.md#human-annotation-workflow).
