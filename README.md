@@ -371,3 +371,8 @@ These boundaries are useful to keep in mind when interpreting experiment results
 ## Contributing
 
 If you find a bug or have an idea for an experiment, feel free to open an issue. For changes, a pull request with a short explanation and tests is welcome.
+
+
+## License
+
+RAGLab is released under the [MIT License](LICENSE).
