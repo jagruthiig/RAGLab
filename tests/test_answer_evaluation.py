@@ -10,6 +10,7 @@ from raglab.answer_evaluation import (
     compare_answer_runs,
     evaluate_abstention,
     evaluate_answer,
+    evaluate_rag_run,
     evaluate_claim_support,
     load_answer_cases,
     load_answerability_cases,
@@ -224,3 +225,61 @@ def test_repository_answerability_dataset_loads():
     assert len(cases) == 6
     assert sum(case.answerable for case in cases) == 3
     assert sum(not case.answerable for case in cases) == 3
+
+
+def test_integrated_rag_evaluation_combines_quality_abstention_and_latency(citations):
+    answerable = "What signals does BM25 use?"
+    unanswerable = "Who founded the company?"
+    responses = [
+        RAGResponse(
+            answerable,
+            "BM25 uses term frequency [S1].",
+            citations[:1],
+            (),
+            False,
+            10.0,
+        ),
+        RAGResponse(
+            unanswerable,
+            "The documents do not contain that information.",
+            (),
+            (),
+            True,
+            20.0,
+        ),
+    ]
+    result = evaluate_rag_run(
+        responses,
+        answerability_cases=[
+            AnswerabilityCase(answerable, True),
+            AnswerabilityCase(unanswerable, False),
+        ],
+        reference_cases=[
+            AnswerReferenceCase(answerable, "BM25 uses term frequency"),
+        ],
+    )
+
+    assert result.metrics["mean_latency_ms"] == pytest.approx(15.0)
+    assert result.metrics["p95_latency_ms"] == pytest.approx(20.0)
+    assert result.metrics["citation_validity_rate"] == pytest.approx(1.0)
+    assert result.metrics["answer_relevance_f1_mean"] > 0
+    assert result.metrics["abstention_f1"] == pytest.approx(1.0)
+    assert result.metrics["false_answer_rate"] == pytest.approx(0.0)
+    assert result.metrics["false_abstention_rate"] == pytest.approx(0.0)
+    assert len(result.per_query) == 2
+    assert result.abstention is not None
+
+
+def test_integrated_rag_evaluation_rejects_invalid_latency():
+    response = RAGResponse("Question?", "Answer", (), (), False, float("nan"))
+    with pytest.raises(ValueError, match="finite and non-negative"):
+        evaluate_rag_run([response])
+
+
+def test_integrated_rag_evaluation_requires_matching_answerability_order():
+    response = RAGResponse("Actual?", "Answer", (), (), False, 1.0)
+    with pytest.raises(ValueError, match="case order"):
+        evaluate_rag_run(
+            [response],
+            answerability_cases=[AnswerabilityCase("Expected?", True)],
+        )
