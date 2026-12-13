@@ -9,6 +9,123 @@ import streamlit as st
 
 
 st.set_page_config(page_title="RAGLab", page_icon="🔎", layout="wide")
+
+st.markdown(
+    """
+    <style>
+    /* Give the app more breathing room and improve the reading width. */
+    .block-container {
+        max-width: 1500px;
+        padding-top: 2.2rem;
+        padding-bottom: 3rem;
+        padding-left: 2.5rem;
+        padding-right: 2.5rem;
+    }
+
+    /* Larger, more consistent typography across the dashboard. */
+    html, body, [class*="css"], .stApp {
+        font-size: 17px;
+    }
+    .stMarkdown, .stMarkdown p, .stMarkdown li,
+    [data-testid="stCaptionContainer"] {
+        line-height: 1.6;
+    }
+    .stMarkdown p, .stMarkdown li {
+        font-size: 1.02rem;
+    }
+    h1 {
+        font-size: 2.35rem !important;
+        font-weight: 750 !important;
+        letter-spacing: -0.035em;
+        margin-bottom: 0.35rem !important;
+    }
+    h2 {
+        font-size: 1.65rem !important;
+        font-weight: 700 !important;
+        letter-spacing: -0.02em;
+    }
+    h3 {
+        font-size: 1.28rem !important;
+        font-weight: 650 !important;
+    }
+    label, [data-testid="stWidgetLabel"] p {
+        font-size: 1rem !important;
+        font-weight: 550 !important;
+    }
+    [data-testid="stCaptionContainer"] {
+        font-size: 0.92rem !important;
+    }
+
+    /* Make form controls easier to read and use. */
+    input, textarea, [data-baseweb="select"] input {
+        font-size: 1rem !important;
+    }
+    div[data-baseweb="select"] > div {
+        min-height: 2.8rem;
+    }
+    .stTextInput input, .stTextArea textarea, .stNumberInput input {
+        padding-top: 0.65rem;
+        padding-bottom: 0.65rem;
+    }
+    .stButton > button, .stDownloadButton > button,
+    [data-testid="stFormSubmitButton"] > button {
+        min-height: 2.75rem;
+        padding: 0.45rem 1.15rem;
+        border-radius: 0.65rem;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    /* Clearer navigation and more comfortable spacing. */
+    [data-testid="stTabs"] button {
+        font-size: 1rem !important;
+        font-weight: 600 !important;
+        padding: 0.75rem 1rem;
+    }
+    [data-testid="stVerticalBlock"] {
+        gap: 0.85rem;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.8rem !important;
+        font-weight: 700 !important;
+    }
+    [data-testid="stMetricLabel"] {
+        font-size: 0.95rem !important;
+    }
+    [data-testid="stSidebar"] {
+        min-width: 255px;
+    }
+    [data-testid="stSidebar"] .block-container {
+        padding-top: 1.8rem;
+        padding-left: 1.2rem;
+        padding-right: 1.2rem;
+    }
+    [data-testid="stDataFrame"] {
+        font-size: 0.95rem;
+    }
+    [data-testid="stAlert"] {
+        border-radius: 0.7rem;
+        font-size: 1rem;
+    }
+
+    @media (max-width: 800px) {
+        .block-container {
+            padding-left: 1rem;
+            padding-right: 1rem;
+            padding-top: 1.4rem;
+        }
+        h1 {
+            font-size: 2rem !important;
+        }
+        h2 {
+            font-size: 1.45rem !important;
+        }
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.title("RAGLab")
 st.caption("Explore retrieval methods, inspect evidence, and compare benchmark runs.")
 
