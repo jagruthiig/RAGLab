@@ -73,6 +73,8 @@ The experiment runner saves aggregate metrics, per-query latency, ranked chunks,
 
 ## Current limits
 
-The indexes are in memory, so their contents disappear when the Python process ends. Dense search checks every stored vector, which is useful as a transparent baseline but will not scale to a large collection.
+The uploaded source files are stored locally (by default in `data/uploads/`). When the API starts with a pipeline configured, it reloads those files and rebuilds the retrieval index. The index itself is in memory; RAGLab does not currently use a persistent vector database. Dense search checks every stored vector, which is a useful baseline for inspecting the implementation but will not scale to a large collection.
 
-The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. Persistent storage, a dashboard, and an automated semantic faithfulness judge are not implemented yet. The current claim-support score aggregates human- or externally-judged labels; it does not infer support by itself.
+The Streamlit dashboard is the user interface for uploading documents, asking questions, and inspecting retrieval experiments and traces. Experiment reports and query traces are written to local JSON files. These are local persistence mechanisms, not a shared database or distributed storage layer.
+
+The benchmark is deliberately small and is a smoke test for the experiment pipeline, not evidence that one retrieval method is generally better. Latency measurements are local observations, not controlled performance results. RAGLab does not run an automatic semantic faithfulness judge. The claim-support score uses assessments supplied by a human reviewer or an external evaluator; it does not infer support by itself.
