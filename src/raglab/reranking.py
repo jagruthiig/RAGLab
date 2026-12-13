@@ -127,8 +127,40 @@ class RerankedRetriever:
         if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
             raise ValueError("top_k must be a positive integer")
 
-        candidates = self.retriever.retrieve(
-            query,
-            top_k=max(top_k, self.candidate_k),
-        )
-        return self.reranker.rerank(query, candidates, top_k=top_k)
+        results, _ = self.retrieve_with_trace(query, top_k=top_k)
+        return results
+
+    def retrieve_with_trace(
+        self, query: str, *, top_k: int = 5
+    ) -> tuple[list[SearchResult], dict[str, object]]:
+        """Run first-stage retrieval and reranking with timing metadata."""
+        from time import perf_counter
+
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query must be a non-empty string")
+        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+            raise ValueError("top_k must be a positive integer")
+
+        requested_candidates = max(top_k, self.candidate_k)
+        started = perf_counter()
+        traced = getattr(self.retriever, "retrieve_with_trace", None)
+        if callable(traced):
+            candidates, base_details = traced(query, top_k=requested_candidates)
+        else:
+            candidates = self.retriever.retrieve(query, top_k=requested_candidates)
+            base_details = {"strategy": type(self.retriever).__name__}
+        retrieval_ms = (perf_counter() - started) * 1000
+
+        started = perf_counter()
+        results = self.reranker.rerank(query, candidates, top_k=top_k)
+        rerank_ms = (perf_counter() - started) * 1000
+        return results, {
+            "first_stage": base_details,
+            "first_stage_latency_ms": retrieval_ms,
+            "reranking_latency_ms": rerank_ms,
+            "candidate_k": requested_candidates,
+            "candidate_count": len(candidates),
+            "reranked_count": len(results),
+            "reranker": type(self.reranker).__name__,
+            "reranker_model": getattr(self.reranker, "model_name", None),
+        }
