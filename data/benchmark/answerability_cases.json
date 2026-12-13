@@ -1,0 +1,48 @@
+{
+  "version": "1.0",
+  "description": "Small development set for testing whether RAGLab answers only when the document corpus contains enough evidence.",
+  "cases": [
+    {
+      "id": "answerable-bm25",
+      "question": "What signals does BM25 use to score a document?",
+      "answerable": true,
+      "split": "development",
+      "reason": "The BM25 notes describe term frequency, inverse document frequency, and document length normalization."
+    },
+    {
+      "id": "answerable-reranking",
+      "question": "Why can't a reranker recover a passage that the first-stage retriever missed?",
+      "answerable": true,
+      "split": "development",
+      "reason": "The reranking notes explicitly describe the candidate recall limit."
+    },
+    {
+      "id": "answerable-rank-fusion",
+      "question": "How does Reciprocal Rank Fusion combine dense and keyword retrieval?",
+      "answerable": true,
+      "split": "development",
+      "reason": "The hybrid search notes explain that RRF combines rank positions."
+    },
+    {
+      "id": "unanswerable-company",
+      "question": "Who founded the company that created this retrieval platform?",
+      "answerable": false,
+      "split": "development",
+      "reason": "The benchmark documents do not name a company founder."
+    },
+    {
+      "id": "unanswerable-price",
+      "question": "What is the current subscription price of the embedding model?",
+      "answerable": false,
+      "split": "development",
+      "reason": "The benchmark documents contain no subscription pricing information."
+    },
+    {
+      "id": "unanswerable-date",
+      "question": "On what date was the reranking model released?",
+      "answerable": false,
+      "split": "development",
+      "reason": "The benchmark documents do not provide a release date."
+    }
+  ]
+}
