@@ -47,6 +47,8 @@ class RuntimeSettings:
             raise ValueError("generator_provider must be extractive or openai")
         if not self.openai_model.strip():
             raise ValueError("openai_model must not be empty")
+        if self.generator_provider == "openai" and not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY is required when RAGLAB_GENERATOR is openai")
         if self.require_api_key and not self.api_key:
             raise ValueError("RAGLAB_API_KEY is required when RAGLAB_REQUIRE_API_KEY is true")
 
