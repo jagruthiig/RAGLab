@@ -20,7 +20,7 @@ from raglab.observability import (
     summarize_trace_history,
     utc_timestamp,
 )
-from raglab.rag import RAGPipeline
+from raglab.rag import GenerationUsage, RAGPipeline
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -105,6 +105,15 @@ class TraceStageOutput(BaseModel):
     details: dict[str, object] | None = None
 
 
+class GenerationUsageOutput(BaseModel):
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+    provider: str | None = None
+    model: str | None = None
+    estimated_cost_usd: float | None = None
+
+
 class QueryResponse(BaseModel):
     question: str
     answer: str
@@ -114,6 +123,7 @@ class QueryResponse(BaseModel):
     diagnostics: list[DiagnosticOutput]
     trace_id: str
     stages: list[TraceStageOutput]
+    generation_usage: GenerationUsageOutput | None = None
 
 
 class UploadResponse(BaseModel):
@@ -285,6 +295,17 @@ def create_app(
                 "question": response.question,
                 "status": "success",
                 "latency_ms": response.latency_ms,
+                "generation_usage": (
+                    {
+                        "prompt_tokens": response.generation_usage.prompt_tokens,
+                        "completion_tokens": response.generation_usage.completion_tokens,
+                        "total_tokens": response.generation_usage.total_tokens,
+                        "provider": response.generation_usage.provider,
+                        "model": response.generation_usage.model,
+                        "estimated_cost_usd": response.generation_usage.estimated_cost_usd,
+                    }
+                    if response.generation_usage is not None else None
+                ),
                 "stages": [
                     {
                         "name": stage.name,
@@ -320,6 +341,17 @@ def create_app(
                 )
                 for stage in (response.trace.stages if response.trace else ())
             ],
+            generation_usage=(
+                GenerationUsageOutput(
+                    prompt_tokens=response.generation_usage.prompt_tokens,
+                    completion_tokens=response.generation_usage.completion_tokens,
+                    total_tokens=response.generation_usage.total_tokens,
+                    provider=response.generation_usage.provider,
+                    model=response.generation_usage.model,
+                    estimated_cost_usd=response.generation_usage.estimated_cost_usd,
+                )
+                if response.generation_usage is not None else None
+            ),
         )
 
     @app.get("/traces")
