@@ -79,7 +79,7 @@ Changing the strategy rebuilds the retrieval index from chunks uploaded during t
 }
 ```
 
-Experiments use the checked-in four-document, five-question benchmark and save per-query diagnostics under `reports/experiments/`. This is a small smoke-test dataset, not evidence that one retrieval method is generally superior.
+Experiments use the checked-in eight-document, thirteen-question development benchmark and save per-query diagnostics under `reports/experiments/`. This is a small smoke-test dataset, not evidence that one retrieval method is generally superior.
 
 ## Limits
 
