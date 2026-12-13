@@ -113,6 +113,15 @@ try:
                 f"{summary.get('trace_count', 0)} traces · "
                 f"{summary.get('failed_trace_count', 0)} failed"
             )
+            usage_summary = summary.get("generation_usage", {})
+            if usage_summary.get("traces_with_usage", 0):
+                usage_cols = st.columns(3)
+                usage_cols[0].metric("Prompt tokens", usage_summary.get("prompt_tokens", 0))
+                usage_cols[1].metric("Completion tokens", usage_summary.get("completion_tokens", 0))
+                usage_cols[2].metric(
+                    "Estimated total cost",
+                    f"${usage_summary.get('estimated_cost_usd', 0.0):.6f} USD",
+                )
             stage_summary = summary.get("stages", {})
             if stage_summary:
                 st.dataframe(
