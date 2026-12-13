@@ -6,6 +6,7 @@ from raglab.answer_evaluation import load_answerability_cases
 from raglab.benchmark import validate_benchmark_dataset
 from raglab.documents import load_directory
 from raglab.faithfulness import load_human_claim_cases
+from raglab.evaluation_audit import audit_benchmark_reliability
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +27,10 @@ def main() -> None:
     if report["duplicate_query_texts"]:
         print(f"Repeated query text: {report['duplicate_query_texts']}")
     print(f"Limitations: {report['limitations']}")
+    reliability = audit_benchmark_reliability(CASES_FILE)
+    print(f"Reliability warnings: {reliability['warning_count']}")
+    for warning in reliability["warnings"]:
+        print(f"  [{warning['code']}] {warning['case_id']}: {warning['message']}")
 
     answerability_cases = load_answerability_cases(ANSWERABILITY_FILE)
     answerable = sum(case.answerable for case in answerability_cases)
