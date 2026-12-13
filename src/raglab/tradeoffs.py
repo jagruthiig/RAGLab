@@ -51,6 +51,9 @@ def analyze_trace_tradeoffs(
         completion_tokens: list[int] = []
         citation_counts: list[int] = []
         diagnostic_healthy: list[bool] = []
+        answer_relevance_scores: list[float] = []
+        faithfulness_scores: list[float] = []
+        cost_per_supported_claim: list[float] = []
         abstentions = 0
         abstention_observations = 0
         successful = 0
@@ -70,6 +73,21 @@ def analyze_trace_tradeoffs(
             diagnostics = row.get("diagnostics")
             if isinstance(diagnostics, Mapping) and isinstance(diagnostics.get("status"), str):
                 diagnostic_healthy.append(diagnostics["status"] == "healthy")
+            evaluation = row.get("answer_evaluation")
+            if isinstance(evaluation, Mapping):
+                relevance = evaluation.get("answer_relevance")
+                if isinstance(relevance, Mapping):
+                    score = _number(relevance.get("f1"))
+                    if score is not None and score <= 1:
+                        answer_relevance_scores.append(score)
+                grounding = evaluation.get("claim_grounding")
+                if isinstance(grounding, Mapping):
+                    score = _number(grounding.get("faithfulness"))
+                    if score is not None and score <= 1:
+                        faithfulness_scores.append(score)
+                unit_cost = _number(evaluation.get("cost_per_supported_claim_usd"))
+                if unit_cost is not None:
+                    cost_per_supported_claim.append(unit_cost)
             usage = row.get("generation_usage")
             if not isinstance(usage, Mapping):
                 continue
@@ -108,6 +126,15 @@ def analyze_trace_tradeoffs(
             "diagnostic_healthy_rate": (
                 sum(diagnostic_healthy) / len(diagnostic_healthy)
                 if diagnostic_healthy else None
+            ),
+            "mean_answer_relevance_f1": (
+                mean(answer_relevance_scores) if answer_relevance_scores else None
+            ),
+            "mean_reviewed_faithfulness": (
+                mean(faithfulness_scores) if faithfulness_scores else None
+            ),
+            "mean_cost_per_supported_claim_usd": (
+                mean(cost_per_supported_claim) if cost_per_supported_claim else None
             ),
         })
     summaries.sort(
