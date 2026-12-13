@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Literal, Protocol
-from collections.abc import Mapping
 from uuid import uuid4
 
 from raglab.vector_store import SearchResult
