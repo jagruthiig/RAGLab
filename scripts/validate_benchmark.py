@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from raglab.answer_evaluation import load_answerability_cases
-from raglab.faithfulness import load_human_claim_cases
 from raglab.benchmark import validate_benchmark_dataset
 from raglab.documents import load_directory
+from raglab.faithfulness import load_human_claim_cases
 
 
 ROOT = Path(__file__).resolve().parents[1]
