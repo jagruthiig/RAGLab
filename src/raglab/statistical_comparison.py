@@ -109,11 +109,11 @@ def compare_repeated_groups(
 
     first = query_values(groups[first_group_id])
     second = query_values(groups[second_group_id])
+    if first.keys() != second.keys():
+        raise ValueError("run groups must contain the same benchmark questions")
     common = sorted(first.keys() & second.keys())
     if len(common) < 2:
         raise ValueError("at least two common benchmark queries are required")
-    if first.keys() != second.keys():
-        raise ValueError("run groups must contain the same benchmark questions")
 
     differences = [
         fmean(second[query]) - fmean(first[query])
