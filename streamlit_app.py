@@ -186,6 +186,74 @@ try:
             else:
                 st.caption("No traces match this filter.")
 
+            evaluable_traces = [
+                item for item in visible_traces
+                if item.get("status") == "success" and item.get("answer") is not None
+            ]
+            if evaluable_traces:
+                st.subheader("Review an answer")
+                selected_trace = st.selectbox(
+                    "Trace to evaluate",
+                    evaluable_traces,
+                    format_func=lambda item: (
+                        f"{item.get('trace_id', '')[:8]} · "
+                        f"{item.get('question', '')[:70]}"
+                    ),
+                    key="answer_review_trace",
+                )
+                st.write(selected_trace.get("answer", ""))
+                reference_answer = st.text_area(
+                    "Reference answer (optional; lexical comparison)",
+                    key="trace_reference_answer",
+                )
+                claim_text = st.text_input(
+                    "Claim to review (optional)",
+                    key="trace_claim_text",
+                )
+                claim_supported = st.checkbox(
+                    "I reviewed this claim and it is supported by the cited evidence",
+                    key="trace_claim_supported",
+                )
+                available_citations = selected_trace.get("citations", [])
+                citation_options = {
+                    item["chunk_id"]: (
+                        f"{item['label']} · {item['source']} · {item['chunk_id']}"
+                    )
+                    for item in available_citations
+                }
+                evidence_ids = st.multiselect(
+                    "Evidence chunks supporting this claim",
+                    list(citation_options),
+                    format_func=lambda item: citation_options[item],
+                    key="trace_claim_evidence",
+                )
+                if st.button("Save answer evaluation"):
+                    evaluation_payload = {
+                        "claim_assessments": (
+                            [{
+                                "claim": claim_text,
+                                "is_supported": claim_supported,
+                                "evidence_chunk_ids": evidence_ids,
+                            }]
+                            if claim_text.strip() else []
+                        )
+                    }
+                    if reference_answer.strip():
+                        evaluation_payload["reference_answer"] = reference_answer.strip()
+                    evaluation_response = client.post(
+                        f"/traces/{selected_trace['trace_id']}/evaluate",
+                        json=evaluation_payload,
+                    )
+                    evaluation_response.raise_for_status()
+                    st.session_state["last_trace_evaluation"] = (
+                        evaluation_response.json()["answer_evaluation"]
+                    )
+                    st.success("Evaluation saved to the trace.")
+                saved_evaluation = selected_trace.get("answer_evaluation")
+                latest_evaluation = st.session_state.get("last_trace_evaluation")
+                if saved_evaluation or latest_evaluation:
+                    st.json(latest_evaluation or saved_evaluation)
+
                 diagnostics = answer.get("diagnostics", [])
                 if diagnostics:
                     with st.expander(f"Response diagnostics ({len(diagnostics)})", expanded=True):
