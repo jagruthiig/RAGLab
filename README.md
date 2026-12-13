@@ -156,6 +156,7 @@ The small development benchmark lives in `data/benchmark/`. It contains eight sh
 
 ~~~powershell
 pip install -e ".[dev,embeddings]"
+python scripts/validate_benchmark.py
 python scripts/run_benchmark.py
 ~~~
 
