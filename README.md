@@ -2,331 +2,332 @@
 
 [![CI](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml/badge.svg)](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml)
 
+RAGLab is a small engineering workspace for experimenting with **retrieval-augmented generation (RAG)**.
 
-I'm building RAGLab to understand how a Retrieval-Augmented Generation (RAG) system works under the hood. The aim is to build a document question-answering system, then test different ways of finding useful information from documents.
+A typical RAG application retrieves passages from documents and uses them to answer a question. RAGLab lets you look more closely at that process: change the retrieval method, inspect the passages it found, measure retrieval quality, compare experiment runs, and review the evidence behind generated answers.
 
-I'm starting with the basics instead of relying on a large RAG framework. That means writing and testing the smaller pieces first.
+I built it to make the decisions inside a RAG pipeline easier to test and understand, rather than hide them behind one large framework.
 
-## What works right now
+## What you can do with it
 
-- Load UTF-8 .txt and .md files.
-- Normalize line endings and keep the original paragraph breaks.
-- Give each document a repeatable ID and store its source path.
-- Split documents into character-based chunks with optional overlap.
-- Create local text embeddings using Sentence Transformers (optional dependency).
-- Retrieve relevant chunks with dense vector search and cosine similarity.
-- Retrieve matching terms with BM25 keyword search.
-- Combine dense and BM25 rankings with reciprocal rank fusion (RRF).
-- Rerank retrieved candidates with an optional Sentence Transformers cross-encoder.
+- Upload and index UTF-8 `.txt` and `.md` documents.
+- Split documents into overlapping chunks.
+- Retrieve passages with BM25 keyword search, dense vector search, or hybrid search.
+- Combine dense and keyword rankings with reciprocal rank fusion (RRF).
+- Optionally rerank retrieved passages with a Sentence Transformers cross-encoder.
+- Ask questions and inspect the retrieved source passages and citation labels.
 - Evaluate retrieval with Recall@K, MRR, and nDCG@K.
-- Keep each result linked to its original document and source.
-- Generate evidence-grounded answers with source labels using an optional language-model adapter.
-- Review saved answers against reference answers and manually reviewed claim support, with evaluation results attached to query traces.
+- Run the included benchmark and compare saved experiments.
+- Inspect per-question retrieval results, missed evidence, latency, and diagnostic notes.
+- Review answer overlap, citation structure, and manually assessed claim support.
+- Inspect pipeline traces and, when provider usage is available, token usage and estimated generation cost.
 
-- Check whether generated citation labels refer to retrieved evidence.
-- Calculate basic citation precision and sentence-level citation coverage.
+The current document loaders support plain text and Markdown. PDF ingestion and a persistent vector database are not included. Dense retrieval and reranking use optional model dependencies; the default local setup uses BM25 and an extractive answer baseline, so you can try the project without an OpenAI key.
 
-PDF support and persistent vector storage are not implemented yet. A first Streamlit interface is available for document upload, question answering, and source inspection. Experiment runs can be saved locally with per-query retrieval diagnostics, including missed evidence, wrong-passage retrieval, low-ranked evidence, repeated sources, and exact duplicate chunk content.
+## How the pieces fit together
 
-## How the current code fits together
+```text
+       .txt / .md documents
+                |
+                v
+          Load documents
+                |
+                v
+          Split into chunks
+                |
+        +-------+--------+
+        |                |
+        v                v
+   Dense retrieval   BM25 retrieval
+        |                |
+        +-------+--------+
+                |
+                v
+        Hybrid ranking (RRF)
+                |
+                v
+        Optional reranking
+                |
+                v
+       Retrieved evidence
+                |
+                v
+       Answer + citations
+                |
+                v
+      Evaluation and traces
+```
 
-~~~text
-Text / Markdown files
-        |
-        v
-  load_directory()
-        |
-        v
-     Document
-        |
-        v
-  chunk_document()
-        |
-        v
-      Chunks
-        |
-        +-----------------------+
-        |                       |
-        v                       v
-   DenseRetriever          BM25Retriever
-        |                       |
-        +-----------+-----------+
-                    |
-                    v
-             HybridRetriever
-          (reciprocal rank fusion)
-                    |
-                    v
-             Ranked results
-                    |
-                    v
-             Evaluation metrics
-~~~
+The API is built with FastAPI and the browser interface uses Streamlit. The retrieval and evaluation components can also be used directly from Python.
 
-DenseRetriever uses the same embedding model for document chunks and questions. BM25Retriever ranks chunks by matching query terms. HybridRetriever combines their rankings using RRF instead of adding raw scores, since cosine similarity and BM25 scores are on different scales. All three are in-memory baselines.
+---
 
-## Run it locally
+## Run RAGLab locally
 
-Requires Python 3.10 or newer.
+These instructions run the API and dashboard on your own computer. You do not need Docker or a paid model API for the default setup.
 
-~~~bash
+### 1. What you need
+
+- Python **3.10 or newer**
+- Git
+- A terminal (PowerShell on Windows, Terminal on macOS/Linux)
+
+### 2. Download the project
+
+Open a terminal and run:
+
+```bash
 git clone https://github.com/jagruthiig/RAGLab.git
 cd RAGLab
+```
 
-python -m venv .venv
+### 3. Create and activate a virtual environment
 
-# Windows PowerShell
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
 .venv\Scripts\Activate.ps1
+```
 
-# macOS / Linux
+If PowerShell blocks activation, run this once in the same terminal and activate again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
+```
 
-pip install -e ".[dev]"
-pytest
-~~~
+You should see `(.venv)` at the start of your terminal prompt.
 
-To use the real local embedding model, install the optional dependency too:
+### 4. Install the project
 
-~~~bash
-pip install -e ".[dev,embeddings]"
-~~~
+From the repository root, install the API, dashboard, and development dependencies:
 
-## Try it
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e ".[api,dashboard,dev]"
+```
 
-Put a .txt or .md file inside data/raw/, then run:
+This installs RAGLab in editable mode. You can run the app and tests without separately setting a Python path.
 
-~~~python
-from raglab.bm25 import BM25Retriever
-from raglab.chunking import chunk_document
-from raglab.documents import load_directory
-from raglab.embedding import SentenceTransformerEmbedder
-from raglab.hybrid import HybridRetriever
-from raglab.retrieval import DenseRetriever
+### 5. Start the API
 
-documents = load_directory("data/raw")
-chunks = [
-    chunk
-    for document in documents
-    for chunk in chunk_document(document)
-]
+Keep this terminal open. From the repository root, run:
 
-dense = DenseRetriever(SentenceTransformerEmbedder())
-keyword = BM25Retriever()
-retriever = HybridRetriever(dense, keyword)
-retriever.add_chunks(chunks)
+```bash
+python -m uvicorn raglab.api:app --reload
+```
 
-for result in retriever.retrieve("What does the document explain?", top_k=3):
-    print(result.score, result.chunk.metadata["source"])
-    print(result.chunk.text)
-~~~
+The API should be available at:
 
-## Project notes
+- API: http://127.0.0.1:8000
+- Interactive API docs: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
 
-The implementation notes are in the docs/ folder. Tests live in tests/.
+The default local configuration starts with BM25 retrieval and an extractive answer baseline. It does not need an OpenAI API key.
 
-A few choices I'm keeping simple for now:
+### 6. Start the dashboard
 
-- Chunk sizes are measured in characters, not tokens.
-- Dense search uses exact cosine similarity and stores vectors in memory.
-- BM25 stores token counts in memory and matches query terms; it does not understand synonyms by itself.
-- Hybrid retrieval uses reciprocal rank fusion. It combines rankings, not raw scores.
-- The loaders support plain text and Markdown only.
-- I'm adding features in small steps and testing each part before building on it.
+Open a **second terminal**. Navigate to the same RAGLab folder and activate the virtual environment again.
 
+Windows PowerShell:
 
-## Evaluating retrieval
+```powershell
+cd path\to\RAGLab
+.venv\Scripts\Activate.ps1
+python -m streamlit run streamlit_app.py
+```
 
-Create evaluation cases with a query and the IDs of chunks judged relevant. Relevance grades can be integers, with larger values meaning more relevant:
+macOS / Linux:
 
-~~~python
-from raglab.evaluation import EvaluationCase, evaluate_retriever
+```bash
+cd path/to/RAGLab
+source .venv/bin/activate
+python -m streamlit run streamlit_app.py
+```
 
-cases = [
-    EvaluationCase(
-        query="What does the document say about attention?",
-        relevance={"chunk-id-a": 3, "chunk-id-b": 1},
-    ),
-]
+Streamlit will print a local URL. Open:
 
-metrics = evaluate_retriever(retriever, cases, ks=(1, 3, 5))
-print(metrics)
-~~~
+**http://localhost:8501**
 
-Use the same cases and K values when comparing dense, BM25, and hybrid retrieval. The metrics are only as reliable as the relevance labels.
+Leave both terminals running while you use the app: the dashboard sends requests to the FastAPI backend.
 
+---
 
-## Run the retrieval benchmark
+## Try it in the dashboard
 
-The small development benchmark lives in `data/benchmark/`. It contains eight short documents and thirteen questions with source-level relevance labels and exact evidence-span judgments. All questions are currently in the development split; there is no held-out test set. Validate the annotations first, then compare retrieval methods:
+Once the dashboard is open:
 
-~~~powershell
-pip install -e ".[dev,embeddings]"
+1. Go to **Upload** and choose a UTF-8 `.txt` or `.md` file from your computer.
+2. Select **Upload and index**. RAGLab splits the document into chunks and adds them to the active retriever.
+3. Open **Ask**, enter a question that the document should answer, and select **Get answer**.
+4. Inspect the answer, source citations, retrieved evidence, and pipeline trace.
+5. Open **Documents** to see the files uploaded to the current API session.
+6. Open **Retrieval lab** to change the retrieval method or run the fixed benchmark.
+
+The default extractive generator returns an evidence passage with a citation. It is a simple baseline for checking the retrieval flow, not an LLM-generated response.
+
+## Run the included benchmark
+
+RAGLab includes a small development benchmark in `data/benchmark/` with eight documents and thirteen questions. It is useful for checking that the experiment workflow runs and for comparing retrieval methods on the same questions. It is not a held-out test set and should not be used to claim that one method is universally better.
+
+With the virtual environment active, run:
+
+```bash
 python scripts/validate_benchmark.py
 python scripts/run_benchmark.py
-~~~
+```
 
-The script prints Recall@K, MRR, and nDCG@K for dense, BM25, and hybrid retrieval using the same queries and labels. This dataset is a smoke-test benchmark for the experiment pipeline, not evidence that one method is universally better.
+The runner compares BM25, dense, and hybrid retrieval and saves experiment records under `reports/experiments/`.
 
+Dense retrieval requires the optional embeddings dependency. If you have not installed it, install the extras first:
 
-## Experiment runs
+```bash
+python -m pip install -e ".[embeddings]"
+```
 
-The benchmark runner saves a JSON record for each method under `reports/experiments/`. Records include the run configuration, aggregate metrics, per-query latency, ranked chunks, and relevant chunks that were missed. The API can also repeat one configuration with warm-up passes, save each repetition separately, and summarize metric and latency variation with mean, standard deviation, median, and p95. Run records include a small runtime snapshot; see [docs/experiments.md](docs/experiments.md) for the limits of reproducibility. The Streamlit retrieval lab can inspect a saved run, explore individual question rankings, compare runs using metric deltas and failure attribution, run controlled ablation matrices, repeat one configuration, and statistically compare repeated-run groups with paired bootstrap estimates. It can also shortlist saved configurations by quality and latency, showing the best-quality run, fastest run, and Pareto frontier without combining them into an arbitrary score. Ablation metrics include chunk-, source-, and passage-level retrieval quality, including evidence-span coverage. These comparisons are descriptive rather than statistical significance tests. The output folder is ignored by Git so local runs do not clutter commits. See [docs/experiments.md](docs/experiments.md) for details.
+The first dense or reranking run may download a model, so it can take longer and needs an internet connection.
 
+## Run the tests
 
-## Reranking
+Install the development dependencies if you have not already:
 
-The optional cross-encoder reranker takes the candidate list from a first-stage retriever, scores each query-and-chunk pair, and returns a new ranking. See [docs/reranking.md](docs/reranking.md) for the two-stage retrieval explanation and usage example. Reranking adds inference cost and cannot recover relevant chunks missing from the candidate pool.
+```bash
+python -m pip install -e ".[dev,api,dashboard]"
+```
 
+Run the full test suite:
 
-## Ask questions over your documents
+```bash
+python -m pytest -q
+```
 
-The RAG pipeline combines a retriever with a text generator. It builds a prompt from retrieved chunks, asks the model to answer only from that evidence, and returns the answer alongside the source chunks used. It also records retrieval-plus-generation latency for each response. Inline citation labels are checked against the retrieved evidence, with structural metrics available.
+Run the linter:
 
-To use the OpenAI adapter, install its optional dependency and set `OPENAI_API_KEY` in your environment:
+```bash
+ruff check src tests scripts streamlit_app.py
+```
 
-~~~powershell
-pip install -e ".[generation]"
-$env:OPENAI_API_KEY = "your-api-key"
-~~~
+## Optional: use an OpenAI generator
 
-See [docs/generation.md](docs/generation.md) for an example. The core pipeline can be tested with a fake generator and does not require an API key.
+The default extractive generator works locally without a paid API. If you want RAGLab to use the OpenAI chat generator instead, install the generation extra and set the required environment variables **before starting the API**.
 
+**Windows PowerShell**
 
-## Check generated citations
+```powershell
+python -m pip install -e ".[generation]"
+$env:RAGLAB_GENERATOR = "openai"
+$env:OPENAI_API_KEY = "your-openai-api-key"
+python -m uvicorn raglab.api:app --reload
+```
 
-The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim. See [docs/answer-evaluation.md](docs/answer-evaluation.md) for reference-answer comparisons, human-labelled claim review, and abstention evaluation against answerable/unanswerable questions.
+**macOS / Linux**
 
+```bash
+python -m pip install -e ".[generation]"
+export RAGLAB_GENERATOR=openai
+export OPENAI_API_KEY="your-openai-api-key"
+python -m uvicorn raglab.api:app --reload
+```
 
-## Evaluate generated answers
+Keep your API key private. Do not commit it to Git or paste it into source files. The OpenAI generator makes requests to the provider and may incur usage charges.
 
-The answer-evaluation module includes citation checks, token-overlap precision/recall/F1 against reference answers, abstention metrics against explicit answerability labels, and an integrated `evaluate_rag_run` report. A separate claim-level faithfulness module compares generated claims with retrieved evidence and can validate an automated judge against human-labelled examples. It can also compare named answer runs against the same ordered question set. These are transparent baselines: token overlap is not semantic relevance, and claim support is not automatically judged. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+## Optional: run with Docker Compose
 
+If you have Docker Desktop (or Docker Engine with the Compose plugin), you can start the API and dashboard together.
 
-## Run the API
-
-The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, experiment history, individual run details, and two-run comparisons. See [docs/api.md](docs/api.md). Uploaded source files are persisted and the in-memory index is rebuilt at API startup; run a single API instance with persistent storage.
-
-
-
-## Run with Docker Compose
-
-The Compose setup starts the FastAPI backend and Streamlit dashboard. The
-default local pipeline uses BM25 retrieval and a clearly labelled extractive
-answer baseline, so it works without a paid model API.
-
-~~~powershell
-Copy-Item .env.example .env
-docker compose up --build
-~~~
-
-Open the dashboard at http://localhost:8501 and API documentation at
-http://localhost:8000/docs. Uploaded documents and experiment records are kept
-in named Docker volumes. Both ports bind to localhost by default.
-
-For a public deployment, configure a strong RAGLAB_API_KEY and set
-RAGLAB_REQUIRE_API_KEY=true in the hosting environment. Put a TLS-enabled
-reverse proxy in front of the services, restrict dashboard access, and use a
-persistent volume. For OpenAI generation, set RAGLAB_GENERATOR=openai and
-OPENAI_API_KEY. Keep the OpenAI provider key separate from the RAGLab service
-API key.
-
-Read [the deployment guide](docs/deployment.md) and [security policy](SECURITY.md)
-before exposing an instance. The current JSON stores and rebuilt in-memory
-retriever are single-instance components; this is not a horizontally scalable
-multi-tenant SaaS deployment.
-
-## Streamlit interface
-
-The Streamlit engineering dashboard connects to FastAPI for document uploads, question answering, citation inspection, retrieval configuration, fixed-benchmark comparisons, per-query failure analysis, and experiment comparison. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md).
-
-
-## Response diagnostics
-
-Each query response includes rule-based checks for empty retrieval, abstention despite retrieved evidence, citation problems, and unusually high pipeline latency. These are observable symptoms, not automatic root-cause conclusions. Semantic claim verdicts remain a separate optional evaluation step.
-
-
-## Pipeline traces
-
-Each successful query receives a trace ID and per-stage timings for retrieval,
-score filtering, prompt construction, and generation. Traces are persisted as
-local JSON files and exposed through `GET /traces` and `GET /traces/{trace_id}`.
-
-
-## Trace history and observability
-
-Query traces are persisted as individual JSON files under
-`reports/experiments/traces/` by default. The API exposes recent traces at
-`GET /traces` and stage-level latency summaries alongside the trace records.
-Failed pipeline calls also produce an error trace; the response includes its
-ID in the `X-Trace-ID` header. Trace files are local runtime data and are not
-committed to the repository by default.
-
-
-Retrieval traces also include strategy-specific execution details: dense query
-embedding and vector-search timings, BM25 tokenization and scoring, hybrid
-component rankings and RRF settings, and first-stage/reranking candidate
-counts. These measurements help explain one query; repeated experiments are
-still needed for reliable performance comparisons.
-
-
-## Generation usage and cost
-
-The OpenAI adapter captures provider-reported prompt and completion token
-counts. Optional input/output prices (USD per million tokens) can be supplied
-to estimate cost; no model prices are hard-coded. Token usage and any estimate
-are included in query traces and aggregate trace history. Cost is unavailable
-unless both rates are configured, and estimates should not be confused with
-provider billing.
-
-
-Trace trade-off analysis groups query records by retrieval configuration and
-generation model, then summarizes latency, configured cost estimates, token
-usage, citation presence, abstention, and diagnostic status. These answer
-signals help with operational inspection but are not semantic correctness
-metrics. Compare configurations using the same questions and document set.
-
-
-### End-to-end answer benchmarking
-
-RAGLab can run the same fixed questions through multiple complete RAG configurations,
-then compare answer relevance, citation structure, abstention behavior, latency, token
-usage, and estimated generation cost. The FastAPI endpoint is
-`POST /experiments/generation-run`; the Retrieval lab tab exposes the same workflow.
-See [the generation benchmark notes](docs/generation-benchmark.md).
-
-
-## Unified experiment reporting
-
-The API endpoint `GET /experiments/report` and Retrieval lab dashboard bring
-retrieval benchmark runs, generated-answer benchmark runs, and manually reviewed
-query traces into one configuration-level report. Retrieval and generation
-metrics are kept separate when their evaluation datasets differ. See
-[docs/api.md](docs/api.md) and [docs/dashboard.md](docs/dashboard.md).
-
-
-## Configuration recommendations
-
-The unified experiment report can feed a multi-objective shortlist through `POST /experiments/recommend-complete`. Set hard minimums for retrieval quality, answer relevance, and manually reviewed faithfulness, plus ceilings for generation latency and per-question cost. RAGLab reports eligible configurations and a Pareto-efficient subset rather than hiding trade-offs in a weighted score. Missing measurements fail a requested constraint. The shortlist is only meaningful when benchmark, corpus, generator, prompt, and runtime conditions are comparable.
-
-
-Benchmark validation also runs a reliability audit for duplicate or cross-split questions, reused evidence labels, and source/passage annotation mismatches. Metric audits preserve missing values and flag invalid numeric ranges instead of silently treating missing measurements as zero. See [docs/benchmark.md](docs/benchmark.md).
-
-
-Human benchmark annotations can be created independently from existing labels and checked for source/passage consistency and inter-annotator agreement. See [the annotation workflow](docs/benchmark.md#human-annotation-workflow).
-
-
-## Run with Docker
-
-Docker Compose starts the API and Streamlit dashboard with persistent volumes for uploaded files and experiment records:
+**Windows PowerShell**
 
 ```powershell
 Copy-Item .env.example .env
-docker compose up --build
+docker compose up --build -d
 ```
 
-Open the dashboard at `http://localhost:8501` and API docs at `http://localhost:8000/docs`. See [deployment notes](docs/deployment.md) for environment variables and current runtime limitations. The container setup does not configure a retrieval pipeline or generator by itself.
+**macOS / Linux**
 
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
 
-## Local pipeline mode
+Then open:
 
-Docker Compose starts a no-paid-API BM25 pipeline by default. Its extractive generator returns a retrieved evidence passage with a citation; it is a smoke-test baseline, not an LLM answer generator. Uploaded .txt and .md documents are stored with filename metadata and re-indexed at API startup. See [deployment notes](docs/deployment.md#local-pipeline-and-restart-recovery) for configuration and limitations.
+- Dashboard: http://localhost:8501
+- API docs: http://localhost:8000/docs
+
+Stop the services with:
+
+```bash
+docker compose down
+```
+
+Uploaded documents and experiment data are stored in Docker named volumes. They remain when you stop the containers; `docker compose down -v` removes the volumes too.
+
+For deployment settings, backups, and security notes, read [docs/deployment.md](docs/deployment.md) and [SECURITY.md](SECURITY.md).
+
+---
+
+## Optional dependencies
+
+Install only the extras you need:
+
+| Extra | What it adds | Install command |
+|---|---|---|
+| `api` | FastAPI backend and Uvicorn server | `python -m pip install -e ".[api]"` |
+| `dashboard` | Streamlit interface | `python -m pip install -e ".[dashboard]"` |
+| `dev` | pytest, coverage, Ruff, and build tools | `python -m pip install -e ".[dev]"` |
+| `embeddings` | Sentence Transformers for dense retrieval and cross-encoder reranking | `python -m pip install -e ".[embeddings]"` |
+| `generation` | OpenAI chat generator adapter | `python -m pip install -e ".[generation]"` |
+
+For the full local app, the recommended install is `python -m pip install -e ".[api,dashboard,dev]"`.
+
+## Project layout
+
+```text
+RAGLab/
+├── src/raglab/          # Retrieval, chunking, RAG, evaluation, API, and support modules
+├── tests/               # Automated tests
+├── data/
+│   └── benchmark/       # Small checked-in retrieval benchmark
+├── docs/                # Architecture, API, dashboard, evaluation, and deployment notes
+├── scripts/             # Benchmark and utility scripts
+├── streamlit_app.py     # Streamlit dashboard
+├── Dockerfile
+├── docker-compose.yml
+└── pyproject.toml
+```
+
+## A few implementation details and limits
+
+- Chunk sizes are measured in characters, not tokens.
+- BM25 is a keyword-matching baseline; it does not understand synonyms by itself.
+- Dense search uses embedding vectors and exact cosine similarity in memory.
+- Hybrid retrieval combines rankings with reciprocal rank fusion; it does not add BM25 and cosine scores directly.
+- Uploaded documents and the active retrieval index are rebuilt by the API at startup from the configured upload directory. The index itself is in memory.
+- The current API and local JSON experiment stores are intended for a single instance, not a horizontally scaled multi-user service.
+- Only UTF-8 plain text and Markdown files are accepted for upload (up to 5 MB per file).
+
+These boundaries are useful to keep in mind when interpreting experiment results or running the project outside a local development environment.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Document ingestion](docs/ingestion.md)
+- [API reference](docs/api.md)
+- [Dashboard guide](docs/dashboard.md)
+- [Retrieval experiments](docs/experiments.md)
+- [Generation](docs/generation.md)
+- [Answer evaluation](docs/answer-evaluation.md)
+- [Deployment](docs/deployment.md)
+- [Security policy](SECURITY.md)
+
+## Contributing
+
+If you find a bug or have an idea for an experiment, feel free to open an issue. For changes, a pull request with a short explanation and tests is welcome.
