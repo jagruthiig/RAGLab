@@ -130,3 +130,51 @@ The current dataset contains only six hand-written development questions
 reliable estimate of production answerability performance. The marker also
 depends on the generator following the prompt; it is not a calibrated
 confidence score.
+
+
+## End-to-end RAG run evaluation
+
+Use `evaluate_rag_run` to combine response-level checks for a batch of
+questions. It reports mean citation coverage, citation precision, the
+proportion of responses with valid referenced citation labels, mean and p95
+pipeline latency, and reference-answer token F1 when reference cases are
+provided. If answerability labels are supplied, it also reports abstention
+accuracy, precision, recall, F1, false-answer rate, and false-abstention rate.
+
+```python
+from raglab.answer_evaluation import (
+    evaluate_rag_run,
+    load_answer_cases,
+    load_answerability_cases,
+)
+
+answerability = load_answerability_cases(
+    "data/benchmark/answerability_cases.json",
+    split="development",
+)
+references = load_answer_cases("data/benchmark/answer_cases.json")
+
+result = evaluate_rag_run(
+    responses,
+    answerability_cases=answerability,
+    reference_cases=references,
+)
+print(result.metrics)
+for query in result.per_query:
+    print(query)
+```
+
+The responses must be in the same order as the answerability cases. Reference
+answers are matched by exact question text. Abstained responses are excluded
+from answer relevance F1 because they did not provide an answer to compare.
+
+The pipeline records elapsed time around retrieval, evidence preparation, and
+generation. This is pipeline latency, not the full HTTP round-trip time. The
+API returns it as `latency_ms`, and the Ask tab displays it.
+
+These metrics are deliberately not collapsed into one score. Citation
+coverage measures whether sentences have citations, not whether the citations
+entail the claims. Token F1 is a lexical baseline, not semantic correctness.
+Faithfulness still requires reviewed claim assessments through
+`evaluate_claim_support` (or a separately validated judge). Latency depends
+on hardware, model loading, network conditions, and provider response time.
