@@ -449,6 +449,14 @@ try:
                 ["answer_relevance_f1_mean"],
                 key="complete_rec_quality",
             )
+            rec_min_retrieval = st.number_input(
+                "Minimum retrieval quality (0 disables)", min_value=0.0,
+                max_value=1.0, value=0.0, step=0.05, key="complete_rec_retrieval",
+            )
+            rec_min_answer = st.number_input(
+                "Minimum answer quality (0 disables)", min_value=0.0,
+                max_value=1.0, value=0.0, step=0.05, key="complete_rec_answer",
+            )
             rec_min_faithfulness = st.number_input(
                 "Minimum reviewed faithfulness (0 disables)", min_value=0.0,
                 max_value=1.0, value=0.0, step=0.05, key="complete_rec_faithfulness",
@@ -463,6 +471,10 @@ try:
             )
             if st.button("Build recommendation shortlist"):
                 payload = {"quality_metric": rec_quality}
+                if rec_min_retrieval > 0:
+                    payload["min_retrieval_quality"] = rec_min_retrieval
+                if rec_min_answer > 0:
+                    payload["min_answer_quality"] = rec_min_answer
                 if rec_min_faithfulness > 0:
                     payload["min_reviewed_faithfulness"] = rec_min_faithfulness
                 if rec_max_latency > 0:
