@@ -55,6 +55,6 @@ class DenseRetriever:
         return results, {
             "query_embedding_ms": embedding_ms,
             "vector_search_ms": search_ms,
-            "index_size": len(self.index),
+            "index_size": self.index.size,
             "embedding_dimension": len(query_embeddings[0]),
         }
