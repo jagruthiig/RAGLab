@@ -57,7 +57,8 @@ uvicorn serve:app --reload
 | GET | `/experiments/{run_id}` | Inspect aggregate and per-query results for one run |
 | POST | `/experiments/compare` | Compare two saved runs, including metric deltas and missed chunks |
 | POST | `/experiments/ablation` | Run a bounded chunking, RRF, and reranking parameter sweep |
-| POST | `/experiments/recommend` | Rank saved runs by a selected quality metric and latency |
+| POST | `/experiments/recommend` | Rank saved retrieval runs by quality and latency |
+| POST | `/experiments/recommend-complete` | Shortlist end-to-end configurations with quality, faithfulness, latency, and cost constraints |
 | POST | `/experiments/repeat` | Repeat one configuration with warm-ups and latency/metric distributions |
 
 The `/query` response includes `latency_ms`, measuring retrieval, evidence preparation, and generation inside the RAG pipeline. It does not include the complete HTTP round trip. Open `http://127.0.0.1:8000/docs` for interactive API documentation.
