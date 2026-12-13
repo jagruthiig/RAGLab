@@ -1,5 +1,8 @@
 # RAGLab
 
+[![CI](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml/badge.svg)](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml)
+
+
 I'm building RAGLab to understand how a Retrieval-Augmented Generation (RAG) system works under the hood. The aim is to build a document question-answering system, then test different ways of finding useful information from documents.
 
 I'm starting with the basics instead of relying on a large RAG framework. That means writing and testing the smaller pieces first.
@@ -201,8 +204,36 @@ The answer-evaluation module includes citation checks, token-overlap precision/r
 
 ## Run the API
 
-The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, experiment history, individual run details, and two-run comparisons. See [docs/api.md](docs/api.md). Uploaded indexes are in memory; the API is a local-development interface.
+The FastAPI layer supports uploads, questions, retrieval configuration (BM25/dense/hybrid), benchmark execution, experiment history, individual run details, and two-run comparisons. See [docs/api.md](docs/api.md). Uploaded source files are persisted and the in-memory index is rebuilt at API startup; run a single API instance with persistent storage.
 
+
+
+## Run with Docker Compose
+
+The Compose setup starts the FastAPI backend and Streamlit dashboard. The
+default local pipeline uses BM25 retrieval and a clearly labelled extractive
+answer baseline, so it works without a paid model API.
+
+~~~powershell
+Copy-Item .env.example .env
+docker compose up --build
+~~~
+
+Open the dashboard at http://localhost:8501 and API documentation at
+http://localhost:8000/docs. Uploaded documents and experiment records are kept
+in named Docker volumes. Both ports bind to localhost by default.
+
+For a public deployment, configure a strong RAGLAB_API_KEY and set
+RAGLAB_REQUIRE_API_KEY=true in the hosting environment. Put a TLS-enabled
+reverse proxy in front of the services, restrict dashboard access, and use a
+persistent volume. For OpenAI generation, set RAGLAB_GENERATOR=openai and
+OPENAI_API_KEY. Keep the OpenAI provider key separate from the RAGLab service
+API key.
+
+Read [the deployment guide](docs/deployment.md) and [security policy](SECURITY.md)
+before exposing an instance. The current JSON stores and rebuilt in-memory
+retriever are single-instance components; this is not a horizontally scalable
+multi-tenant SaaS deployment.
 
 ## Streamlit interface
 
