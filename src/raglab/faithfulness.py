@@ -189,7 +189,7 @@ def load_human_claim_cases(path: str | Path) -> list[HumanClaimCase]:
             raise ValueError("Each claim case needs a unique non-empty id")
         if not isinstance(claim, str) or not claim.strip():
             raise ValueError(f"Claim case '{case_id}' needs a non-empty claim")
-        if verdict not in _VERDICTS:
+        if not isinstance(verdict, str) or verdict not in _VERDICTS:
             raise ValueError(f"Claim case '{case_id}' has an invalid human_verdict")
         if not isinstance(raw_evidence, list) or not raw_evidence:
             raise ValueError(f"Claim case '{case_id}' needs evidence")
@@ -218,8 +218,6 @@ def validate_judge(
     labels = ("supported", "contradicted", "insufficient")
     confusion = {actual: {predicted: 0 for predicted in labels} for actual in labels}
     disagreements: list[str] = []
-    actual_values: list[str] = []
-    predicted_values: list[str] = []
 
     for case in cases:
         decision = judge.judge_claim(case.claim, case.evidence)
@@ -228,8 +226,6 @@ def validate_judge(
         actual = case.human_verdict
         predicted = decision.verdict
         confusion[actual][predicted] += 1
-        actual_values.append(actual)
-        predicted_values.append(predicted)
         if actual != predicted:
             disagreements.append(case.id)
 
