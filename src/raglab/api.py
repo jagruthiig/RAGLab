@@ -93,6 +93,17 @@ class OptimizationRecommendationRequest(BaseModel):
     max_latency_ms: float | None = Field(default=None, gt=0)
 
 
+
+
+class CompleteRecommendationRequest(BaseModel):
+    quality_metric: str = Field(default="answer_relevance_f1_mean", min_length=1, max_length=80)
+    min_retrieval_quality: float | None = Field(default=None, ge=0, le=1)
+    min_answer_quality: float | None = Field(default=None, ge=0, le=1)
+    min_reviewed_faithfulness: float | None = Field(default=None, ge=0, le=1)
+    max_mean_latency_ms: float | None = Field(default=None, gt=0)
+    max_cost_per_question_usd: float | None = Field(default=None, ge=0)
+
+
 class CitationOutput(BaseModel):
     label: str
     chunk_id: str
@@ -826,6 +837,41 @@ def create_app(
             history,
             quality_metric=request.quality_metric,
             max_latency_ms=request.max_latency_ms,
+        )
+
+
+
+    @app.post("/experiments/recommend-complete")
+    def recommend_complete(request: CompleteRecommendationRequest) -> dict[str, object]:
+        """Shortlist configurations using available end-to-end quality and cost evidence."""
+        from raglab.experiments import load_experiment_history
+        from raglab.reporting import build_unified_report
+        from raglab.recommendations import recommend_complete_configurations
+
+        generation_records = []
+        generation_dir = app.state.experiment_dir / "generation"
+        if generation_dir.exists():
+            import json
+            for path in generation_dir.glob("*.json"):
+                try:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if isinstance(record, dict):
+                    generation_records.append(record)
+        report = build_unified_report(
+            load_experiment_history(app.state.experiment_dir),
+            generation_records,
+            load_trace_history(app.state.trace_dir, limit=5000),
+        )
+        return recommend_complete_configurations(
+            report,
+            quality_metric=request.quality_metric,
+            min_retrieval_quality=request.min_retrieval_quality,
+            min_answer_quality=request.min_answer_quality,
+            min_reviewed_faithfulness=request.min_reviewed_faithfulness,
+            max_mean_latency_ms=request.max_mean_latency_ms,
+            max_cost_per_question_usd=request.max_cost_per_question_usd,
         )
 
     def read_experiment(run_id: str) -> dict[str, object]:
