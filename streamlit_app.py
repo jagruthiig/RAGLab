@@ -398,7 +398,7 @@ try:
                 st.caption(
                     f"{unified_report['retrieval_run_count']} retrieval run(s) · "
                     f"{unified_report['generation_run_count']} answer run(s) · "
-                    f"{unified_report['evaluated_trace_count']} reviewed trace(s)"
+                    f"{unified_report['evaluated_trace_count']} evaluated trace(s)"
                 )
                 for row in unified_report["configurations"]:
                     config = row["configuration"]
