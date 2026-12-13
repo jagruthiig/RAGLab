@@ -33,3 +33,31 @@ def test_local_pipeline_retrieves_added_chunks():
     assert response.citations
     assert "BM25" in response.answer
     assert not response.abstained
+
+
+def test_configured_pipeline_uses_separate_openai_provider_credential(monkeypatch):
+    from types import SimpleNamespace
+
+    import raglab.rag as rag_module
+    from raglab.pipeline_factory import build_configured_pipeline
+
+    captured = {}
+
+    class FakeOpenAIChatGenerator:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(rag_module, "OpenAIChatGenerator", FakeOpenAIChatGenerator)
+    settings = SimpleNamespace(
+        generator_provider="openai",
+        openai_model="test-model",
+        openai_api_key="provider-secret",
+        api_key="service-secret",
+        top_k=7,
+    )
+
+    pipeline = build_configured_pipeline(settings)
+
+    assert isinstance(pipeline.generator, FakeOpenAIChatGenerator)
+    assert captured == {"model": "test-model", "api_key": "provider-secret"}
+    assert pipeline.top_k == 7
