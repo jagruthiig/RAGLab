@@ -58,6 +58,7 @@ def test_settings_accept_openai_provider(monkeypatch):
     settings = RuntimeSettings.from_env()
     assert settings.generator_provider == "openai"
     assert settings.openai_model == "gpt-4o-mini"
+    assert "test-openai-key" not in repr(settings)
 
 
 def test_settings_reject_openai_provider_without_provider_key(monkeypatch):
