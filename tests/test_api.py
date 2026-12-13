@@ -501,3 +501,43 @@ def test_failed_query_persists_error_trace(tmp_path):
     assert trace.status_code == 200
     assert trace.json()["status"] == "error"
     assert trace.json()["error"]["type"] == "RuntimeError"
+
+
+def test_query_returns_and_persists_generation_usage(tmp_path):
+    from raglab.rag import GenerationResult, GenerationUsage
+
+    class UsageGenerator:
+        def generate(self, prompt):
+            return "The document says this is a test [S1]."
+
+        def generate_with_usage(self, prompt):
+            return GenerationResult(
+                text="The document says this is a test [S1].",
+                usage=GenerationUsage(
+                    prompt_tokens=80,
+                    completion_tokens=12,
+                    total_tokens=92,
+                    provider="openai",
+                    model="test-model",
+                    estimated_cost_usd=0.00003,
+                ),
+            )
+
+    retriever = FakeRetriever()
+    app = create_app(
+        RAGPipeline(retriever, UsageGenerator()),
+        upload_dir=tmp_path / "uploads",
+        trace_dir=tmp_path / "traces",
+        chunk_size=100,
+    )
+    client = TestClient(app)
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    response = client.post("/query", json={"question": "What does RAG combine?"})
+
+    assert response.status_code == 200
+    assert response.json()["generation_usage"]["prompt_tokens"] == 80
+    trace = client.get(f"/traces/{response.json()['trace_id']}").json()
+    assert trace["generation_usage"]["estimated_cost_usd"] == 0.00003
