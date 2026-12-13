@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from statistics import fmean
 from typing import Any
 
 
@@ -125,14 +126,6 @@ def recommend_configurations(
     }
 
 
-"""Multi-objective recommendations from the unified RAG experiment report."""
-
-from __future__ import annotations
-
-import math
-from collections.abc import Mapping
-from statistics import fmean
-from typing import Any
 
 
 def _number(value: object) -> float | None:
