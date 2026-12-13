@@ -90,3 +90,32 @@ def test_groups_are_separated_by_model_and_retrieval_configuration():
         },
     ]
     assert analyze_trace_tradeoffs(records)["group_count"] == 2
+
+
+def test_includes_manually_reviewed_answer_quality_in_configuration_summary():
+    result = analyze_trace_tradeoffs([
+        {
+            "status": "success",
+            "configuration": {"strategy": "hybrid"},
+            "latency_ms": 80,
+            "answer_evaluation": {
+                "answer_relevance": {"f1": 0.8},
+                "claim_grounding": {"faithfulness": 0.75},
+                "cost_per_supported_claim_usd": 0.0004,
+            },
+        },
+        {
+            "status": "success",
+            "configuration": {"strategy": "hybrid"},
+            "latency_ms": 90,
+            "answer_evaluation": {
+                "answer_relevance": {"f1": 0.6},
+                "claim_grounding": {"faithfulness": 1.0},
+                "cost_per_supported_claim_usd": 0.0006,
+            },
+        },
+    ])
+    group = result["groups"][0]
+    assert group["mean_answer_relevance_f1"] == 0.7
+    assert group["mean_reviewed_faithfulness"] == 0.875
+    assert group["mean_cost_per_supported_claim_usd"] == 0.0005
