@@ -14,6 +14,7 @@ from raglab.chunking import chunk_document
 from raglab.documents import load_directory, load_text_file
 from raglab.rag import RAGPipeline
 from raglab.diagnostics import diagnose_response
+from raglab.observability import load_trace_history, save_trace, summarize_trace_history, utc_timestamp
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -147,6 +148,7 @@ def create_app(
     *,
     upload_dir: str | Path = "data/uploads",
     experiment_dir: str | Path = "reports/experiments",
+    trace_dir: str | Path | None = None,
     chunk_size: int = 500,
     chunk_overlap: int = 50,
 ) -> FastAPI:
@@ -163,7 +165,8 @@ def create_app(
     app.state.chunk_size = chunk_size
     app.state.chunk_overlap = chunk_overlap
     app.state.documents = {}
-    app.state.traces = {}
+    app.state.trace_dir = Path(trace_dir) if trace_dir is not None else Path(experiment_dir) / "traces"
+    app.state.traces = {record["trace_id"]: record for record in load_trace_history(app.state.trace_dir, limit=10000)}
     app.state.chunks = []
     app.state.retrieval_config = {
         "strategy": "custom",
@@ -240,20 +243,40 @@ def create_app(
             raise HTTPException(status_code=422, detail="question must not be blank.")
         if not app.state.documents:
             raise HTTPException(status_code=409, detail="Upload at least one document first.")
+        request_started = perf_counter()
         try:
             response = active.answer(request.question)
         except Exception as exc:
-            raise HTTPException(status_code=502, detail="Retrieval or generation failed.") from exc
+            trace_id = uuid4().hex
+            duration_ms = (perf_counter() - request_started) * 1000
+            record = {
+                "trace_id": trace_id,
+                "timestamp": utc_timestamp(),
+                "question": request.question,
+                "status": "error",
+                "latency_ms": duration_ms,
+                "stages": [{"name": "pipeline", "duration_ms": duration_ms,
+                            "status": "error", "error_type": type(exc).__name__}],
+                "error": {"type": type(exc).__name__, "message": str(exc)[:500]},
+            }
+            save_trace(record, app.state.trace_dir)
+            app.state.traces[trace_id] = record
+            raise HTTPException(status_code=502, detail="Retrieval or generation failed.",
+                                headers={"X-Trace-ID": trace_id}) from exc
         if response.trace is not None:
-            app.state.traces[response.trace.trace_id] = {
-                'trace_id': response.trace.trace_id,
-                'question': response.question,
-                'latency_ms': response.latency_ms,
-                'stages': [
-                    {'name': stage.name, 'duration_ms': stage.duration_ms, 'status': stage.status}
+            record = {
+                "trace_id": response.trace.trace_id,
+                "timestamp": utc_timestamp(),
+                "question": response.question,
+                "status": "success",
+                "latency_ms": response.latency_ms,
+                "stages": [
+                    {"name": stage.name, "duration_ms": stage.duration_ms, "status": stage.status}
                     for stage in response.trace.stages
                 ],
             }
+            save_trace(record, app.state.trace_dir)
+            app.state.traces[response.trace.trace_id] = record
         return QueryResponse(
             question=response.question,
             answer=response.answer,
@@ -273,6 +296,13 @@ def create_app(
                 for stage in (response.trace.stages if response.trace else ())
             ],
         )
+
+    @app.get("/traces")
+    def list_traces(limit: int = 100) -> dict[str, object]:
+        if limit < 1 or limit > 1000:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 1000.")
+        records = load_trace_history(app.state.trace_dir, limit=limit)
+        return {"traces": records, "summary": summarize_trace_history(records)}
 
     @app.get("/traces/{trace_id}")
     def get_trace(trace_id: str) -> dict[str, object]:
