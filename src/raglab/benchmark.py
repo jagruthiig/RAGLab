@@ -17,9 +17,144 @@ from raglab.evaluation import (
 )
 
 
+
+_VALID_SPLITS = {"train", "development", "test"}
+_VALID_DIFFICULTIES = {"easy", "medium", "hard"}
+_VALID_QUERY_TYPES = {
+    "lexical", "semantic", "conceptual", "multi_source", "ambiguous"
+}
+
+
+def _read_benchmark_data(
+    path: str | Path, split: str | None = None
+) -> dict[str, object]:
+    """Read benchmark JSON and optionally select one declared data split."""
+    if split is not None and split not in _VALID_SPLITS:
+        raise ValueError(f"split must be one of {sorted(_VALID_SPLITS)}")
+    data = _read_benchmark_data(path, split)
+    if split is not None:
+        data = {
+            **data,
+            "cases": [
+                item for item in data["cases"]
+                if isinstance(item, dict) and item.get("split") == split
+            ],
+        }
+    return data
+
+
+def validate_benchmark_dataset(
+    path: str | Path,
+    documents: Sequence[Document],
+) -> dict[str, object]:
+    """Validate benchmark IDs, metadata, source labels, and exact evidence spans.
+
+    The validator reports split counts rather than requiring every split to
+    exist. A small benchmark can therefore remain development-only without
+    pretending it has a held-out test set.
+    """
+    data = _read_benchmark_data(path)
+    sources = {
+        document.metadata.get("source", ""): document.text
+        for document in documents
+        if document.metadata.get("source")
+    }
+    cases = data["cases"]
+    if not cases:
+        raise ValueError("Benchmark file contains no cases")
+
+    case_ids: set[str] = set()
+    split_counts = {split: 0 for split in sorted(_VALID_SPLITS)}
+    query_counts: dict[str, int] = {}
+    passage_count = 0
+
+    for item in cases:
+        if not isinstance(item, dict):
+            raise ValueError("Each benchmark case must be an object")
+        case_id = item.get("id")
+        query = item.get("query")
+        split = item.get("split")
+        difficulty = item.get("difficulty")
+        query_type = item.get("query_type")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise ValueError("Each benchmark case needs a non-empty id")
+        if case_id in case_ids:
+            raise ValueError(f"Duplicate benchmark case id: {case_id}")
+        case_ids.add(case_id)
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError(f"Case '{case_id}' needs a non-empty query")
+        if split not in _VALID_SPLITS:
+            raise ValueError(f"Case '{case_id}' has an invalid split")
+        if difficulty not in _VALID_DIFFICULTIES:
+            raise ValueError(f"Case '{case_id}' has an invalid difficulty")
+        if query_type not in _VALID_QUERY_TYPES:
+            raise ValueError(f"Case '{case_id}' has an invalid query_type")
+        split_counts[split] += 1
+        query_counts[query] = query_counts.get(query, 0) + 1
+
+        relevant_sources = item.get("relevant_sources")
+        if not isinstance(relevant_sources, dict) or not relevant_sources:
+            raise ValueError(f"Case '{case_id}' needs relevant_sources")
+        if not any(
+            isinstance(grade, int) and not isinstance(grade, bool) and grade > 0
+            for grade in relevant_sources.values()
+        ):
+            raise ValueError(f"Case '{case_id}' needs a positive source relevance grade")
+        for source, grade in relevant_sources.items():
+            if source not in sources:
+                raise ValueError(f"Case '{case_id}' references unknown source: {source}")
+            if not isinstance(grade, int) or isinstance(grade, bool) or grade < 0:
+                raise ValueError(f"Case '{case_id}' has an invalid relevance grade")
+
+        passages = item.get("relevant_passages")
+        if not isinstance(passages, list) or not passages:
+            raise ValueError(f"Case '{case_id}' needs relevant_passages")
+        passage_ids: set[str] = set()
+        for passage in passages:
+            if not isinstance(passage, dict):
+                raise ValueError(f"Case '{case_id}' has a malformed passage judgment")
+            passage_id = passage.get("id")
+            source = passage.get("source")
+            text = passage.get("text")
+            grade = passage.get("grade")
+            if not isinstance(passage_id, str) or not passage_id.strip():
+                raise ValueError(f"Case '{case_id}' has a passage without an id")
+            if passage_id in passage_ids:
+                raise ValueError(f"Case '{case_id}' has duplicate passage id: {passage_id}")
+            passage_ids.add(passage_id)
+            if source not in sources:
+                raise ValueError(f"Case '{case_id}' passage references unknown source: {source}")
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError(f"Passage '{passage_id}' needs exact evidence text")
+            if not isinstance(grade, int) or isinstance(grade, bool) or grade < 0:
+                raise ValueError(f"Passage '{passage_id}' has an invalid relevance grade")
+            start = sources[source].find(text)
+            if start < 0 or sources[source].find(text, start + 1) >= 0:
+                raise ValueError(
+                    f"Passage '{passage_id}' must occur exactly once in '{source}'"
+                )
+            passage_count += 1
+
+    duplicate_queries = sorted(query for query, count in query_counts.items() if count > 1)
+    return {
+        "case_count": len(cases),
+        "split_counts": split_counts,
+        "passage_judgment_count": passage_count,
+        "duplicate_query_texts": duplicate_queries,
+        "has_held_out_test_split": split_counts["test"] > 0,
+        "dataset_version": data.get("version"),
+        "limitations": (
+            "A split label does not by itself prevent tuning leakage. Keep test "
+            "questions and labels untouched until final evaluation."
+        ),
+    }
+
+
 def load_benchmark_cases(
     path: str | Path,
     chunks: Sequence[Chunk],
+    *,
+    split: str | None = None,
 ) -> list[EvaluationCase]:
     """Map benchmark source labels to the chunk IDs created from those sources."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -113,6 +248,8 @@ def format_comparison(results: Mapping[str, Mapping[str, float]]) -> str:
 
 def load_source_benchmark_cases(
     path: str | Path,
+    *,
+    split: str | None = None,
 ) -> list[SourceEvaluationCase]:
     """Load query relevance judgments without expanding sources into chunks."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -140,6 +277,8 @@ def load_source_benchmark_cases(
 def load_passage_benchmark_cases(
     path: str | Path,
     documents: Sequence[Document],
+    *,
+    split: str | None = None,
 ) -> list[PassageEvaluationCase]:
     """Resolve exact benchmark evidence text to offsets in normalized documents.
 
