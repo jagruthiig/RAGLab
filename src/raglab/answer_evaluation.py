@@ -49,7 +49,10 @@ class AnswerabilityCase:
             raise ValueError("question must be a non-empty string")
         if not isinstance(self.answerable, bool):
             raise ValueError("answerable must be a boolean")
-        if self.split not in {"train", "development", "test"}:
+        if (
+            not isinstance(self.split, str)
+            or self.split not in {"train", "development", "test"}
+        ):
             raise ValueError("split must be train, development, or test")
 
 
@@ -211,6 +214,11 @@ def load_answerability_cases(
             raise ValueError(f"Duplicate answerability case id: {case_id}")
         case_ids.add(case_id)
         case_split = item.get("split", "development")
+        if (
+            not isinstance(case_split, str)
+            or case_split not in {"train", "development", "test"}
+        ):
+            raise ValueError(f"Case '{case_id}' has an invalid split")
         if split is not None and case_split != split:
             continue
         cases.append(
