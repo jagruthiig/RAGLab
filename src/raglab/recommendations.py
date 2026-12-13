@@ -203,7 +203,7 @@ def recommend_complete_configurations(
         # evaluated questions to make configurations of different sizes comparable.
         cost_values = []
         latency_values = []
-        for run in row.get("generation_runs", []) if isinstance(row.get("generation_runs"), list) else []:
+        for run in (row.get("generation_runs", []) if isinstance(row.get("generation_runs"), list) else []):
             metrics = run.get("metrics", {}) if isinstance(run, Mapping) else {}
             count = _number(run.get("question_count")) if isinstance(run, Mapping) else None
             total_cost = _number(metrics.get("estimated_generation_cost_usd")) if isinstance(metrics, Mapping) else None
