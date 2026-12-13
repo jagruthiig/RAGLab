@@ -324,3 +324,18 @@ def test_openai_generator_leaves_cost_unavailable_without_configured_rates(monke
     usage = OpenAIChatGenerator(api_key="test").generate_with_usage("prompt").usage
     assert usage.prompt_tokens == 10
     assert usage.estimated_cost_usd is None
+
+
+@pytest.mark.parametrize("rate", [-0.01, float("nan"), float("inf"), True])
+def test_openai_generator_rejects_invalid_pricing_rates(monkeypatch, rate):
+    import sys
+    import types
+
+    module = types.ModuleType("openai")
+    module.OpenAI = lambda api_key=None: object()
+    monkeypatch.setitem(sys.modules, "openai", module)
+
+    from raglab.rag import OpenAIChatGenerator
+
+    with pytest.raises(ValueError, match="input_cost_per_million_tokens"):
+        OpenAIChatGenerator(input_cost_per_million_tokens=rate)
