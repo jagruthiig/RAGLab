@@ -63,10 +63,21 @@ def compare_repeated_groups(
 
     if not groups[first_group_id] or not groups[second_group_id]:
         raise ValueError("both run groups must contain saved repetitions")
+    if len(groups[first_group_id]) < 2 or len(groups[second_group_id]) < 2:
+        raise ValueError("each group must contain at least two measured repetitions")
 
     def query_values(group_records: Sequence[Mapping[str, Any]]) -> dict[str, list[float]]:
         values: dict[str, list[float]] = defaultdict(list)
+        expected_queries: set[str] | None = None
+        expected_config: Mapping[str, Any] | None = None
         for record in group_records:
+            config = record.get("config", {})
+            if not isinstance(config, Mapping):
+                raise ValueError("saved run config must be an object")
+            if expected_config is None:
+                expected_config = config
+            elif config != expected_config:
+                raise ValueError("all repetitions in a group must use the same configuration")
             rows = record.get("query_results", [])
             if not isinstance(rows, list):
                 raise ValueError("saved query_results must be a list")
@@ -87,6 +98,11 @@ def compare_repeated_groups(
                 ):
                     raise ValueError(f"metric {metric!r} is missing or invalid for query {query!r}")
                 values[query].append(float(value))
+            query_set = set(seen)
+            if expected_queries is None:
+                expected_queries = query_set
+            elif query_set != expected_queries:
+                raise ValueError("repetitions must contain the same benchmark questions")
         return {query: values[query] for query in values}
 
     first = query_values(groups[first_group_id])
