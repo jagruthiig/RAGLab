@@ -84,3 +84,49 @@ print(results)
 ```
 
 Each response must correspond to the matching question at the same position. The function rejects mismatched question order rather than comparing unrelated outputs. Use the same dataset, prompt, model settings and evaluation procedure when comparing runs.
+
+
+## Answerability and abstention
+
+Retrieval relevance and answerability are separate labels. A query can be
+unanswerable even when a retriever returns several plausible-looking chunks.
+The answerability dataset therefore lives separately at
+`data/benchmark/answerability_cases.json` and labels whether the current
+document corpus contains enough evidence to answer each question.
+
+When a generator cannot answer from the supplied evidence, the prompt asks it
+to begin with the exact marker `[ABSTAIN]`. The RAG pipeline removes that
+marker from the user-facing answer and sets `RAGResponse.abstained=True`.
+The existing no-results path also abstains before calling the generator.
+This is an explicit model/pipeline decision, not a semantic proof that the
+corpus truly lacks an answer.
+
+Evaluate predictions against the answerability labels:
+
+```python
+from raglab.answer_evaluation import (
+    evaluate_abstention,
+    load_answerability_cases,
+)
+
+cases = load_answerability_cases(
+    "data/benchmark/answerability_cases.json",
+    split="development",
+)
+result = evaluate_abstention(responses, cases)
+print(result.false_answer_rate)
+print(result.false_abstention_rate)
+print(result.abstention_f1)
+```
+
+Unanswerable questions are the positive class. A false answer occurs when a
+question is labelled unanswerable but the pipeline does not abstain. A false
+abstention occurs when the corpus can answer the question but the pipeline
+abstains anyway. Abstention precision, recall and F1 summarize this decision;
+false-answer and false-abstention rates expose the two error types separately.
+
+The current dataset contains only six hand-written development questions
+(three answerable and three unanswerable). It is a functional test set, not a
+reliable estimate of production answerability performance. The marker also
+depends on the generator following the prompt; it is not a calibrated
+confidence score.
