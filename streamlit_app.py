@@ -65,6 +65,13 @@ try:
                 if answer.get("trace_id"):
                     with st.expander(f"Pipeline trace · {answer['trace_id'][:8]}"):
                         st.dataframe(answer.get("stages", []), use_container_width=True, hide_index=True)
+                        retrieval_stage = next(
+                            (stage for stage in answer.get("stages", []) if stage.get("name") == "retrieval"),
+                            None,
+                        )
+                        if retrieval_stage and retrieval_stage.get("details"):
+                            st.caption("Retrieval execution details")
+                            st.json(retrieval_stage["details"])
                         st.caption("Stage timings are measured inside the RAG pipeline; they exclude HTTP overhead.")
             st.divider()
             st.subheader("Trace history")
