@@ -661,3 +661,25 @@ def test_trace_answer_evaluation_rejects_unknown_trace_and_invalid_evidence(tmp_
     grounding = response.json()["answer_evaluation"]["claim_grounding"]
     assert grounding["faithfulness"] == 0.0
     assert grounding["invalid_evidence_claims"] == ["Unsupported evidence reference."]
+
+
+
+def test_generation_benchmark_endpoint_runs_reference_dataset(tmp_path):
+    client, _ = make_client(tmp_path)
+    response = client.post(
+        "/experiments/generation-run",
+        json={"strategies": ["bm25"], "top_k": 3, "dataset": "reference"},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["dataset"] == "reference"
+    assert payload["question_count"] == 8
+    assert "bm25" in payload["results"]
+    assert "mean_latency_ms" in payload["results"]["bm25"]["metrics"]
+    assert len(list((tmp_path / "experiments" / "generation").glob("*.json"))) == 1
+
+
+def test_generation_benchmark_requires_configured_pipeline(tmp_path):
+    client = TestClient(create_app(experiment_dir=tmp_path / "runs"))
+    response = client.post("/experiments/generation-run", json={"strategies": ["bm25"]})
+    assert response.status_code == 503
