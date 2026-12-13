@@ -199,16 +199,27 @@ def load_answerability_cases(
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
         raise ValueError("Answerability dataset must contain a 'cases' list")
-    cases = [
-        AnswerabilityCase(
-            question=item.get("question"),
-            answerable=item.get("answerable"),
-            split=item.get("split", "development"),
+    cases = []
+    case_ids: set[str] = set()
+    for item in data["cases"]:
+        if not isinstance(item, dict):
+            raise ValueError("Each answerability case must be an object")
+        case_id = item.get("id")
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise ValueError("Each answerability case needs a non-empty id")
+        if case_id in case_ids:
+            raise ValueError(f"Duplicate answerability case id: {case_id}")
+        case_ids.add(case_id)
+        case_split = item.get("split", "development")
+        if split is not None and case_split != split:
+            continue
+        cases.append(
+            AnswerabilityCase(
+                question=item.get("question"),
+                answerable=item.get("answerable"),
+                split=case_split,
+            )
         )
-        for item in data["cases"]
-        if isinstance(item, dict)
-        and (split is None or item.get("split", "development") == split)
-    ]
     if not cases:
         raise ValueError("Answerability dataset contains no cases")
     return cases
