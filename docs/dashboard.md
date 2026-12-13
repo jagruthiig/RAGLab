@@ -165,3 +165,20 @@ reranking time. The Ask tab exposes the retrieval details as expandable JSON.
 These timings are measurements from one execution, not statistically stable
 benchmarks. Use repeated experiments for comparisons. The instrumentation
 does not log query text embeddings or document contents.
+
+
+## Generation usage and cost
+
+The Ask tab displays provider-reported prompt, completion, and total tokens
+when the configured generator exposes usage metadata. If both input and
+output rates are configured on `OpenAIChatGenerator`, it also displays an
+estimated USD cost. The trace history summary aggregates token counts and
+available cost estimates across the loaded records.
+
+RAGLab does not hard-code model prices. Configure current input and output
+rates in USD per million tokens for the selected model. If rates are absent,
+token counts remain visible and cost is marked unavailable. This is a
+transparent estimate, not provider billing data. Custom generators that only
+implement `generate(prompt)` continue to work, but cannot report usage
+unless they also implement `generate_with_usage(prompt)` and return a
+`GenerationResult`.
