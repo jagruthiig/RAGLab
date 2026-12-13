@@ -134,3 +134,48 @@ checks bounded metrics for values outside [0, 1], and flags negative latency,
 cost, or token counts. It does not silently replace missing measurements with
 zero. Neither audit can determine semantic relevance or faithfulness; human
 review remains necessary.
+
+
+## Human annotation workflow
+
+Create an independent annotation round without overwriting the benchmark:
+
+```powershell
+python scripts/annotation_workflow.py template --output data/annotations/round-1.json
+```
+
+The generated file contains one task per benchmark question, source candidates,
+and empty source/passage judgment lists. Annotators should independently fill
+`annotations` records using this shape:
+
+```json
+{
+  "case_id": "recall-at-k",
+  "annotator_id": "reviewer-01",
+  "source_judgments": [{"source": "retrieval-metrics.md", "grade": 3}],
+  "passage_judgments": [{
+    "passage_id": "recall-evidence-1",
+    "source": "retrieval-metrics.md",
+    "text": "Exact passage copied from the source document.",
+    "grade": 3
+  }],
+  "comments": "Optional rationale or ambiguity note."
+}
+```
+
+Grades are ordinal working labels from 0 (not relevant) to 3 (highly relevant).
+Passage text must occur exactly once in its declared source. Each annotator may
+submit one record per case; use distinct annotator IDs for independent reviews.
+Validate a completed round with:
+
+```powershell
+python scripts/annotation_workflow.py validate data/annotations/round-1.json
+```
+
+The report computes exact agreement and nominal Cohen's kappa for overlapping
+source and passage labels. Kappa is intentionally reported as nominal despite
+the ordinal grades, so it should be treated as a simple baseline rather than a
+weighted agreement statistic. Agreement does not prove correctness. Resolve
+disagreements through adjudication, preserve the original individual labels,
+and only then create a separately versioned adjudicated benchmark. Keep any
+held-out test labels inaccessible during development and tuning.
