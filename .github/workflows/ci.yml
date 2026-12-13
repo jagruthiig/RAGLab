@@ -46,5 +46,41 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
       - name: Build API and dashboard image
-        run: docker build --tag raglab:ci .
+        run: docker compose build
+      - name: Start the Compose stack
+        run: docker compose up -d
+      - name: Smoke-test API and dashboard
+        run: |
+          python - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          endpoints = {
+              "api": "http://127.0.0.1:8000/health",
+              "dashboard": "http://127.0.0.1:8501/_stcore/health",
+          }
+          for name, url in endpoints.items():
+              deadline = time.monotonic() + 120
+              while time.monotonic() < deadline:
+                  try:
+                      with urllib.request.urlopen(url, timeout=3) as response:
+                          body = response.read()
+                      if name == "api":
+                          assert json.loads(body)["pipeline_configured"] is True
+                      break
+                  except Exception:
+                      time.sleep(2)
+              else:
+                  raise RuntimeError(f"{name} did not become healthy: {url}")
+          PY
+          printf "BM25 ranks documents using term frequency and inverse document frequency.\n" > /tmp/raglab-smoke.md
+          curl --fail --silent --show-error -F "file=@/tmp/raglab-smoke.md;type=text/markdown" http://127.0.0.1:8000/documents/upload
+          curl --fail --silent --show-error -H "Content-Type: application/json" -d '{"question":"What does BM25 use?"}' http://127.0.0.1:8000/query > /tmp/raglab-query.json
+          python -c "import json; data=json.load(open('/tmp/raglab-query.json', encoding='utf-8')); assert data['citations'] and 'BM25' in data['answer']"
+      - name: Stop the Compose stack
+        if: always()
+        run: docker compose down -v
