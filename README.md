@@ -119,11 +119,23 @@ This installs RAGLab in editable mode. You can run the app and tests without sep
 
 ### 5. Start the API
 
-Keep this terminal open. From the repository root, run:
+The local API needs the built-in pipeline enabled. Without this setting, FastAPI can start and report that it is healthy, but document uploads and questions will return a `503 RAG pipeline is not configured` error.
 
-```bash
+**Windows PowerShell**
+
+```powershell
+$env:RAGLAB_ENABLE_DEFAULT_PIPELINE = "true"
 python -m uvicorn raglab.api:app --reload
 ```
+
+**macOS / Linux**
+
+```bash
+export RAGLAB_ENABLE_DEFAULT_PIPELINE=true
+python -m uvicorn raglab.api:app --reload
+```
+
+Keep this terminal open. The default pipeline uses BM25 retrieval and a simple extractive answer baseline, so no OpenAI API key or model download is needed.
 
 The API should be available at:
 
