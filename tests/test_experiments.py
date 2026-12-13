@@ -122,8 +122,8 @@ def test_diagnose_experiment_identifies_wrong_passage_and_duplicate_dominance():
             metadata={"source": "a.md"}, start_char=20, end_char=35,
         ),
         Chunk(
-            id="wrong-a-3", document_id="a", text="still intro",
-            metadata={"source": "a.md"}, start_char=17, end_char=28,
+            id="wrong-a-3", document_id="a", text="xx",
+            metadata={"source": "a.md"}, start_char=17, end_char=19,
         ),
         make_chunk("other", "other.md"),
     ]
