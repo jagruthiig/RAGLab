@@ -154,3 +154,18 @@ def test_reranked_retriever_delegates_indexing() -> None:
 def test_reranked_retriever_validates_candidate_k() -> None:
     with pytest.raises(ValueError, match="candidate_k"):
         RerankedRetriever(FakeRetriever([]), ReverseReranker(), candidate_k=0)
+
+
+def test_reranked_retriever_trace_reports_candidate_and_rerank_work():
+    candidates = [make_result("a", "A"), make_result("b", "B")]
+    base = FakeRetriever(candidates)
+    wrapper = RerankedRetriever(base, ReverseReranker(), candidate_k=4)
+
+    results, details = wrapper.retrieve_with_trace("question", top_k=1)
+
+    assert len(results) == 1
+    assert details["candidate_k"] == 4
+    assert details["candidate_count"] == 2
+    assert details["reranked_count"] == 1
+    assert details["first_stage_latency_ms"] >= 0
+    assert details["reranking_latency_ms"] >= 0
