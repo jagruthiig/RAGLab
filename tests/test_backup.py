@@ -1,6 +1,8 @@
-from zipfile import ZipFile
+import pytest
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from scripts.backup_data import create_backup
+from scripts.restore_data import restore_backup
 
 
 def test_backup_contains_uploads_and_experiment_traces(tmp_path):
