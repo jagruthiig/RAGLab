@@ -10,6 +10,7 @@ from raglab.benchmark import (
     format_comparison,
     load_benchmark_cases,
     load_source_benchmark_cases,
+    validate_benchmark_dataset,
 )
 from raglab.chunking import Chunk
 from raglab.documents import Document
@@ -190,3 +191,104 @@ def test_load_passage_cases_rejects_text_not_found(tmp_path):
 
     with pytest.raises(ValueError, match="not found"):
         load_passage_benchmark_cases(path, [document])
+
+
+def test_split_aware_loader_selects_only_requested_split(tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text(
+        json.dumps({
+            "cases": [
+                {
+                    "query": "development query",
+                    "split": "development",
+                    "relevant_sources": {"alpha.md": 2},
+                },
+                {
+                    "query": "test query",
+                    "split": "test",
+                    "relevant_sources": {"beta.md": 1},
+                },
+            ]
+        }),
+        encoding="utf-8",
+    )
+    chunks = [
+        make_chunk("a", "alpha.md"),
+        make_chunk("b", "beta.md"),
+    ]
+
+    cases = load_benchmark_cases(path, chunks, split="development")
+
+    assert [case.query for case in cases] == ["development query"]
+    with pytest.raises(ValueError, match="no cases"):
+        load_benchmark_cases(path, chunks, split="train")
+
+
+def test_split_loader_rejects_unknown_split(tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps({"cases": []}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="split must be one of"):
+        load_source_benchmark_cases(path, split="validation")
+
+
+def test_validate_benchmark_dataset_checks_metadata_and_evidence(tmp_path):
+    document = Document(
+        id="doc-a",
+        text="The evidence sentence is unique.",
+        metadata={"source": "alpha.md"},
+    )
+    path = tmp_path / "cases.json"
+    path.write_text(
+        json.dumps({
+            "version": "1.0",
+            "cases": [{
+                "id": "case-1",
+                "query": "find the evidence",
+                "split": "development",
+                "difficulty": "easy",
+                "query_type": "lexical",
+                "relevant_sources": {"alpha.md": 3},
+                "relevant_passages": [{
+                    "id": "passage-1",
+                    "source": "alpha.md",
+                    "text": "The evidence sentence is unique.",
+                    "grade": 3,
+                }],
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+    report = validate_benchmark_dataset(path, [document])
+
+    assert report["case_count"] == 1
+    assert report["split_counts"] == {
+        "development": 1, "test": 0, "train": 0,
+    }
+    assert report["passage_judgment_count"] == 1
+    assert report["has_held_out_test_split"] is False
+
+
+def test_validate_benchmark_dataset_rejects_duplicate_case_ids(tmp_path):
+    document = Document(
+        id="doc-a",
+        text="Evidence.",
+        metadata={"source": "alpha.md"},
+    )
+    case = {
+        "id": "duplicate",
+        "query": "q",
+        "split": "development",
+        "difficulty": "easy",
+        "query_type": "lexical",
+        "relevant_sources": {"alpha.md": 1},
+        "relevant_passages": [{
+            "id": "p", "source": "alpha.md", "text": "Evidence.", "grade": 1,
+        }],
+    }
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps({"cases": [case, case]}), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Duplicate benchmark case id"):
+        validate_benchmark_dataset(path, [document])
