@@ -268,3 +268,13 @@ the active pipeline's generator and the fixed benchmark corpus, while building
 its own retriever. Results are written under
 `reports/experiments/generation/`; each record contains generated answers and
 cited passage text, so treat these files as potentially sensitive.
+
+
+## Unified experiment report
+
+`GET /experiments/report` combines saved retrieval benchmark runs,
+end-to-end generation benchmark runs, and query traces with answer evaluations.
+It groups records by retrieval strategy, top-k, and reranking setting. Retrieval
+and answer metrics remain in separate sections because their benchmark datasets
+and labels may differ. Reviewed trace metrics are aggregated only from traces
+with saved human-supplied evaluations.
