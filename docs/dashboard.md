@@ -182,3 +182,18 @@ transparent estimate, not provider billing data. Custom generators that only
 implement `generate(prompt)` continue to work, but cannot report usage
 unless they also implement `generate_with_usage(prompt)` and return a
 `GenerationResult`.
+
+
+## Cost, latency, and answer-signal comparison
+
+The Trace history section groups persisted query traces by the active retrieval
+configuration and generation model. It reports mean latency, mean estimated
+generation cost, token usage, citation presence, abstention rate, and the
+share of traces whose deterministic diagnostics were healthy.
+
+These are operational signals, not a semantic answer-quality score. A cited
+answer can still be wrong, and a healthy diagnostic status does not prove
+faithfulness. For a meaningful comparison, send the same questions against
+the same document set under each configuration, and configure current model
+pricing if you want cost estimates. The API endpoint is
+`GET /traces/tradeoffs`.
