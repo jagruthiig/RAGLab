@@ -282,3 +282,15 @@ Benchmark validation also runs a reliability audit for duplicate or cross-split 
 
 
 Human benchmark annotations can be created independently from existing labels and checked for source/passage consistency and inter-annotator agreement. See [the annotation workflow](docs/benchmark.md#human-annotation-workflow).
+
+
+## Run with Docker
+
+Docker Compose starts the API and Streamlit dashboard with persistent volumes for uploaded files and experiment records:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Open the dashboard at `http://localhost:8501` and API docs at `http://localhost:8000/docs`. See [deployment notes](docs/deployment.md) for environment variables and current runtime limitations. The container setup does not configure a retrieval pipeline or generator by itself.
