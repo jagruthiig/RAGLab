@@ -10,28 +10,36 @@ services:
       RAGLAB_RETRIEVAL_STRATEGY: ${RAGLAB_RETRIEVAL_STRATEGY:-bm25}
       RAGLAB_TOP_K: ${RAGLAB_TOP_K:-5}
       RAGLAB_ENABLE_DEFAULT_PIPELINE: ${RAGLAB_ENABLE_DEFAULT_PIPELINE:-true}
+      RAGLAB_GENERATOR: ${RAGLAB_GENERATOR:-extractive}
+      RAGLAB_OPENAI_MODEL: ${RAGLAB_OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      RAGLAB_API_KEY: ${RAGLAB_API_KEY:-}
+      RAGLAB_REQUIRE_API_KEY: ${RAGLAB_REQUIRE_API_KEY:-false}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - raglab_uploads:/app/data/uploads
       - raglab_reports:/app/reports/experiments
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 10s
+      start_period: 15s
 
   dashboard:
     build: .
-    command: ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    command: ["streamlit", "run", "streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
     environment:
       RAGLAB_API_URL: http://api:8000
+      RAGLAB_API_KEY: ${RAGLAB_API_KEY:-}
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     depends_on:
       api:
         condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   raglab_uploads:
