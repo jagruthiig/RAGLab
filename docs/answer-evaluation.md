@@ -277,7 +277,11 @@ available, it also reports estimated cost per supported claim.
 
 The reviewer supplies the support labels. RAGLab verifies that the referenced
 chunk IDs belong to the trace, but it does not decide whether a claim is
-entailed by a passage. Token overlap is not semantic correctness. Older traces
+entailed by a passage. Token overlap is not semantic correctness. The trace
+trade-off summary also aggregates reviewed answer relevance F1, reviewed
+claim faithfulness, and estimated cost per supported claim by configuration.
+These group summaries are useful only when the compared configurations have
+been evaluated on the same question set and document corpus. Older traces
 created before answer text and citation content were persisted cannot be
 evaluated by this endpoint.
 
