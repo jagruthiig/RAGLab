@@ -218,3 +218,13 @@ Each successful query receives a trace ID and per-stage timings for retrieval,
 score filtering, prompt construction, and generation. The API keeps traces in
 process memory and exposes them at `GET /traces/{trace_id}`. Traces are lost
 when the API process restarts; this is an inspection aid, not durable telemetry.
+
+
+## Trace history and observability
+
+Query traces are persisted as individual JSON files under
+`reports/experiments/traces/` by default. The API exposes recent traces at
+`GET /traces` and stage-level latency summaries alongside the trace records.
+Failed pipeline calls also produce an error trace; the response includes its
+ID in the `X-Trace-ID` header. Trace files are local runtime data and are not
+committed to the repository by default.
