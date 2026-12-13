@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import re
 from pathlib import Path
@@ -9,7 +10,8 @@ from time import perf_counter
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from raglab.chunking import chunk_document
@@ -215,12 +217,34 @@ def create_app(
         raise ValueError("chunk_overlap must be between 0 and chunk_size - 1")
 
     if pipeline is None and defaults.enable_default_pipeline:
-        from raglab.pipeline_factory import build_local_pipeline
+        from raglab.pipeline_factory import build_configured_pipeline
 
-        pipeline = build_local_pipeline(top_k=defaults.top_k)
+        pipeline = build_configured_pipeline(defaults)
 
     app = FastAPI(title="RAGLab API", version="0.2.0")
     app.state.pipeline = pipeline
+
+    @app.middleware("http")
+    async def protect_api(request: Request, call_next):
+        """Require the configured shared API key on application endpoints."""
+        public_paths = {"/health", "/ready", "/docs", "/openapi.json", "/redoc"}
+        configured_key = defaults.api_key
+        if configured_key and request.url.path not in public_paths:
+            supplied_key = request.headers.get("x-api-key", "")
+            authorization = request.headers.get("authorization", "")
+            if authorization.startswith("Bearer "):
+                supplied_key = authorization[7:]
+            if not hmac.compare_digest(supplied_key, configured_key):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "A valid API key is required."},
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
     app.state.upload_dir = Path(upload_dir)
     app.state.experiment_dir = Path(experiment_dir)
     app.state.chunk_size = chunk_size
