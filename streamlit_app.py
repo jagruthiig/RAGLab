@@ -398,7 +398,7 @@ try:
                 st.caption(
                     f"{unified_report['retrieval_run_count']} retrieval run(s) · "
                     f"{unified_report['generation_run_count']} answer run(s) · "
-                    f"{unified_report['reviewed_trace_count']} reviewed trace(s)"
+                    f"{unified_report['evaluated_trace_count']} reviewed trace(s)"
                 )
                 for row in unified_report["configurations"]:
                     config = row["configuration"]
@@ -426,9 +426,9 @@ try:
                             )
                         else:
                             st.caption("No answer benchmark runs for this configuration.")
-                        st.write("Reviewed query traces")
+                        st.write("Evaluated query traces")
                         st.json({
-                            "reviewed_trace_count": row["reviewed_trace_count"],
+                            "evaluated_trace_count": row["evaluated_trace_count"],
                             "mean_reviewed_answer_relevance_f1":
                                 row["mean_reviewed_answer_relevance_f1"],
                             "mean_reviewed_faithfulness": row["mean_reviewed_faithfulness"],
