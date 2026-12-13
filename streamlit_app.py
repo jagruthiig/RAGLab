@@ -439,6 +439,56 @@ try:
                     st.info(note)
 
             st.divider()
+            st.subheader("Recommend an end-to-end configuration")
+            st.caption(
+                "Apply hard quality, latency, and cost constraints to the unified report. "
+                "Missing measurements do not count as passing a constraint."
+            )
+            rec_quality = st.selectbox(
+                "Primary answer-quality metric",
+                ["answer_relevance_f1_mean", "answer_relevance_f1"],
+                key="complete_rec_quality",
+            )
+            rec_min_faithfulness = st.number_input(
+                "Minimum reviewed faithfulness (0 disables)", min_value=0.0,
+                max_value=1.0, value=0.0, step=0.05, key="complete_rec_faithfulness",
+            )
+            rec_max_latency = st.number_input(
+                "Maximum mean generation latency in ms (0 disables)", min_value=0.0,
+                value=0.0, step=10.0, key="complete_rec_latency",
+            )
+            rec_max_cost = st.number_input(
+                "Maximum generation cost per question in USD (0 disables)", min_value=0.0,
+                value=0.0, format="%.5f", key="complete_rec_cost",
+            )
+            if st.button("Build recommendation shortlist"):
+                payload = {"quality_metric": rec_quality}
+                if rec_min_faithfulness > 0:
+                    payload["min_reviewed_faithfulness"] = rec_min_faithfulness
+                if rec_max_latency > 0:
+                    payload["max_mean_latency_ms"] = rec_max_latency
+                if rec_max_cost > 0:
+                    payload["max_cost_per_question_usd"] = rec_max_cost
+                response = client.post("/experiments/recommend-complete", json=payload)
+                response.raise_for_status()
+                st.session_state["complete_recommendations"] = response.json()
+            complete_recs = st.session_state.get("complete_recommendations")
+            if complete_recs:
+                st.caption(
+                    f"{complete_recs['eligible_configurations']} eligible configuration(s) · "
+                    f"optimized on {complete_recs['quality_metric']}"
+                )
+                if complete_recs["configurations"]:
+                    st.dataframe(complete_recs["configurations"], use_container_width=True, hide_index=True)
+                    st.write("Pareto-efficient shortlist")
+                    st.dataframe(complete_recs["pareto_frontier"], use_container_width=True, hide_index=True)
+                else:
+                    st.info("No configuration met the selected evidence and constraints.")
+                st.write("Excluded configurations")
+                st.json(complete_recs["exclusions"])
+                st.info(complete_recs["note"])
+
+            st.divider()
             st.subheader("Controlled ablation study")
             st.caption(
                 "Change chunking and ranking parameters while keeping the benchmark fixed. "
