@@ -129,6 +129,41 @@ try:
                     use_container_width=True,
                     hide_index=True,
                 )
+            st.subheader("Cost, latency and answer-signal trade-offs")
+            st.caption(
+                "Groups traces by retrieval settings and model. Citation and diagnostic "
+                "signals are not semantic correctness scores."
+            )
+            tradeoff_response = client.get(
+                "/traces/tradeoffs", params={"limit": 1000}
+            )
+            tradeoff_response.raise_for_status()
+            tradeoff_payload = tradeoff_response.json()
+            tradeoff_groups = tradeoff_payload.get("groups", [])
+            if tradeoff_groups:
+                st.dataframe(
+                    [
+                        {
+                            "Retrieval": item["configuration"]["configuration"].get("strategy"),
+                            "Model": item["configuration"].get("model") or "unknown",
+                            "Traces": item["trace_count"],
+                            "Mean latency (ms)": item["mean_latency_ms"],
+                            "Mean estimated cost (USD)": item["mean_estimated_cost_usd"],
+                            "Mean prompt tokens": item["mean_prompt_tokens"],
+                            "Mean completion tokens": item["mean_completion_tokens"],
+                            "Citation rate": item["citation_rate"],
+                            "Abstention rate": item["abstention_rate"],
+                            "Healthy diagnostic rate": item["diagnostic_healthy_rate"],
+                        }
+                        for item in tradeoff_groups
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.info("No trace groups are available yet.")
+            st.caption(tradeoff_payload.get("note", ""))
+
             trace_rows = history_payload.get("traces", [])
             status_filter = st.selectbox(
                 "Filter traces", ["all", "success", "error"], key="trace_status_filter"
