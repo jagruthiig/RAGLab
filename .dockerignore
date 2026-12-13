@@ -14,3 +14,6 @@ build
 !.env.example
 data/uploads
 reports/experiments
+
+# Runtime archives may contain private uploaded documents and traces
+backups/
