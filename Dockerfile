@@ -8,6 +8,7 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY src ./src
+COPY streamlit_app.py ./streamlit_app.py
 COPY data/benchmark ./data/benchmark
 
 RUN pip install --upgrade pip && pip install -e ".[api,dashboard]"
