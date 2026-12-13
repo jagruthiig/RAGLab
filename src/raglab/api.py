@@ -15,7 +15,12 @@ from raglab.chunking import chunk_document
 from raglab.documents import load_directory, load_text_file
 from raglab.rag import RAGPipeline
 from raglab.diagnostics import diagnose_response
-from raglab.observability import load_trace_history, save_trace, summarize_trace_history, utc_timestamp
+from raglab.observability import (
+    load_trace_history,
+    save_trace,
+    summarize_trace_history,
+    utc_timestamp,
+)
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -167,8 +172,13 @@ def create_app(
     app.state.chunk_size = chunk_size
     app.state.chunk_overlap = chunk_overlap
     app.state.documents = {}
-    app.state.trace_dir = Path(trace_dir) if trace_dir is not None else Path(experiment_dir) / "traces"
-    app.state.traces = {record["trace_id"]: record for record in load_trace_history(app.state.trace_dir, limit=10000)}
+    app.state.trace_dir = (
+        Path(trace_dir) if trace_dir is not None else Path(experiment_dir) / "traces"
+    )
+    app.state.traces = {
+        record["trace_id"]: record
+        for record in load_trace_history(app.state.trace_dir, limit=10000)
+    }
     app.state.chunks = []
     app.state.retrieval_config = {
         "strategy": "custom",
@@ -259,7 +269,10 @@ def create_app(
                 "latency_ms": duration_ms,
                 "stages": [{"name": "pipeline", "duration_ms": duration_ms,
                             "status": "error", "error_type": type(exc).__name__}],
-                "error": {"type": type(exc).__name__, "message": "Pipeline execution raised an exception."},
+                "error": {
+                    "type": type(exc).__name__,
+                    "message": "Pipeline execution raised an exception.",
+                },
             }
             save_trace(record, app.state.trace_dir)
             app.state.traces[trace_id] = record
@@ -273,7 +286,12 @@ def create_app(
                 "status": "success",
                 "latency_ms": response.latency_ms,
                 "stages": [
-                    {"name": stage.name, "duration_ms": stage.duration_ms, "status": stage.status, "details": dict(stage.details or {})}
+                    {
+                        "name": stage.name,
+                        "duration_ms": stage.duration_ms,
+                        "status": stage.status,
+                        "details": dict(stage.details or {}),
+                    }
                     for stage in response.trace.stages
                 ],
             }
@@ -294,7 +312,12 @@ def create_app(
             ],
             trace_id=response.trace.trace_id if response.trace else "",
             stages=[
-                TraceStageOutput(name=stage.name, duration_ms=stage.duration_ms, status=stage.status, details=dict(stage.details or {}))
+                TraceStageOutput(
+                    name=stage.name,
+                    duration_ms=stage.duration_ms,
+                    status=stage.status,
+                    details=dict(stage.details or {}),
+                )
                 for stage in (response.trace.stages if response.trace else ())
             ],
         )
