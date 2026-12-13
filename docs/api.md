@@ -278,3 +278,8 @@ It groups records by retrieval strategy, top-k, and reranking setting. Retrieval
 and answer metrics remain in separate sections because their benchmark datasets
 and labels may differ. Reviewed trace metrics are aggregated only from traces
 with saved human-supplied evaluations.
+
+
+## End-to-end configuration recommendations
+
+`POST /experiments/recommend-complete` builds a fresh unified report and filters configurations using optional minimum retrieval quality, minimum answer quality, minimum human-reviewed faithfulness, maximum mean generation latency, and maximum generation cost per question. The selected quality metric is maximized; latency and cost are minimized where consistently available. Constraints are hard gates, not weights. A requested threshold excludes a row when the corresponding measurement is missing. The Pareto shortlist is not a production guarantee: compare runs using the same dataset, corpus, generator, prompt, and runtime conditions.
