@@ -31,9 +31,7 @@ def _read_benchmark_data(
     """Read benchmark JSON and optionally select one declared data split."""
     if split is not None and split not in _VALID_SPLITS:
         raise ValueError(f"split must be one of {sorted(_VALID_SPLITS)}")
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
-        raise ValueError("Benchmark file must contain a 'cases' list")
+    data = _read_benchmark_data(path, split)
     if split is not None:
         data = {
             **data,
