@@ -37,6 +37,39 @@ class AnswerEvaluation:
 
 
 @dataclass(frozen=True, slots=True)
+class AnswerabilityCase:
+    """A question labeled according to whether the corpus can answer it."""
+
+    question: str
+    answerable: bool
+    split: str = "development"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.question, str) or not self.question.strip():
+            raise ValueError("question must be a non-empty string")
+        if not isinstance(self.answerable, bool):
+            raise ValueError("answerable must be a boolean")
+        if self.split not in {"train", "development", "test"}:
+            raise ValueError("split must be train, development, or test")
+
+
+@dataclass(frozen=True, slots=True)
+class AbstentionEvaluation:
+    """Confusion counts and rates with unanswerable questions as the positive class."""
+
+    true_positive: int
+    false_positive: int
+    false_negative: int
+    true_negative: int
+    accuracy: float
+    abstention_precision: float
+    abstention_recall: float
+    abstention_f1: float
+    false_answer_rate: float
+    false_abstention_rate: float
+
+
+@dataclass(frozen=True, slots=True)
 class AnswerReferenceCase:
     """A question and a human-written reference answer for lexical comparison."""
 
@@ -152,6 +185,85 @@ def load_answer_cases(path: str | Path) -> list[AnswerReferenceCase]:
     if not cases:
         raise ValueError("Answer dataset contains no cases")
     return cases
+
+
+
+def load_answerability_cases(
+    path: str | Path,
+    *,
+    split: str | None = None,
+) -> list[AnswerabilityCase]:
+    """Load answerability labels independently from retrieval relevance labels."""
+    if split is not None and split not in {"train", "development", "test"}:
+        raise ValueError("split must be train, development, or test")
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
+        raise ValueError("Answerability dataset must contain a 'cases' list")
+    cases = [
+        AnswerabilityCase(
+            question=item.get("question"),
+            answerable=item.get("answerable"),
+            split=item.get("split", "development"),
+        )
+        for item in data["cases"]
+        if isinstance(item, dict)
+        and (split is None or item.get("split", "development") == split)
+    ]
+    if not cases:
+        raise ValueError("Answerability dataset contains no cases")
+    return cases
+
+
+def evaluate_abstention(
+    responses: Sequence[RAGResponse],
+    cases: Sequence[AnswerabilityCase],
+) -> AbstentionEvaluation:
+    """Evaluate whether the pipeline abstains on unanswerable questions.
+
+    Unanswerable is the positive class. A false answer is an unanswerable
+    question for which the pipeline did not abstain; a false abstention is
+    an answerable question for which it did abstain.
+    """
+    if not cases:
+        raise ValueError("cases must contain at least one answerability case")
+    if len(responses) != len(cases):
+        raise ValueError("responses must contain one item per answerability case")
+
+    tp = fp = fn = tn = 0
+    for response, case in zip(responses, cases, strict=True):
+        if response.question.strip() != case.question.strip():
+            raise ValueError("responses must follow answerability case order")
+        if not isinstance(response.abstained, bool):
+            raise ValueError("response abstained flag must be a boolean")
+        predicted_unanswerable = response.abstained
+        actual_unanswerable = not case.answerable
+        if predicted_unanswerable and actual_unanswerable:
+            tp += 1
+        elif predicted_unanswerable and not actual_unanswerable:
+            fp += 1
+        elif not predicted_unanswerable and actual_unanswerable:
+            fn += 1
+        else:
+            tn += 1
+
+    total = len(cases)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    unanswerable_count = tp + fn
+    answerable_count = fp + tn
+    return AbstentionEvaluation(
+        true_positive=tp,
+        false_positive=fp,
+        false_negative=fn,
+        true_negative=tn,
+        accuracy=(tp + tn) / total,
+        abstention_precision=precision,
+        abstention_recall=recall,
+        abstention_f1=f1,
+        false_answer_rate=fn / unanswerable_count if unanswerable_count else 0.0,
+        false_abstention_rate=fp / answerable_count if answerable_count else 0.0,
+    )
 
 
 def answer_relevance(answer: str, reference_answer: str) -> AnswerRelevance:
