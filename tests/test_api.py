@@ -448,3 +448,54 @@ def test_trace_endpoint_rejects_unknown_and_invalid_ids(tmp_path):
     client, _ = make_client(tmp_path)
     assert client.get("/traces/not-a-trace").status_code == 400
     assert client.get(f"/traces/{'a' * 32}").status_code == 404
+
+
+def test_trace_history_persists_across_api_instances(tmp_path):
+    trace_dir = tmp_path / "trace-store"
+    client, _ = make_client(tmp_path)
+    # Rebuild the app with an explicit trace directory for this test.
+    app = create_app(
+        RAGPipeline(FakeRetriever(), FakeGenerator()),
+        upload_dir=tmp_path / "uploads-persistent",
+        trace_dir=trace_dir,
+        chunk_size=100,
+    )
+    first = TestClient(app)
+    first.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    result = first.post("/query", json={"question": "What does RAG combine?"})
+    assert result.status_code == 200
+
+    restarted = TestClient(create_app(trace_dir=trace_dir))
+    history = restarted.get("/traces")
+    assert history.status_code == 200
+    assert history.json()["summary"]["trace_count"] == 1
+    assert history.json()["traces"][0]["trace_id"] == result.json()["trace_id"]
+
+
+def test_failed_query_persists_error_trace(tmp_path):
+    class BrokenGenerator:
+        def generate(self, prompt):
+            raise RuntimeError("simulated generation failure")
+
+    trace_dir = tmp_path / "trace-store"
+    app = create_app(
+        RAGPipeline(FakeRetriever(), BrokenGenerator()),
+        upload_dir=tmp_path / "uploads",
+        trace_dir=trace_dir,
+        chunk_size=100,
+    )
+    client = TestClient(app)
+    client.post(
+        "/documents/upload",
+        files={"file": ("notes.md", b"RAG combines retrieval and generation.", "text/markdown")},
+    )
+    response = client.post("/query", json={"question": "What does RAG combine?"})
+    assert response.status_code == 502
+    trace_id = response.headers["X-Trace-ID"]
+    trace = client.get(f"/traces/{trace_id}")
+    assert trace.status_code == 200
+    assert trace.json()["status"] == "error"
+    assert trace.json()["error"]["type"] == "RuntimeError"
