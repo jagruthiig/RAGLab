@@ -424,3 +424,27 @@ def test_statistical_compare_endpoint_rejects_unknown_group(tmp_path):
         },
     )
     assert response.status_code == 422
+
+
+def test_query_returns_trace_and_trace_can_be_inspected(tmp_path):
+    client, _ = make_client(tmp_path)
+    client.post(
+        "/documents/upload",
+        files={"file": ("trace.txt", b"RAG combines retrieval and generation.", "text/plain")},
+    )
+    response = client.post("/query", json={"question": "What does RAG combine?"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["trace_id"]) == 32
+    assert [stage["name"] for stage in payload["stages"]] == [
+        "retrieval", "score_filter", "prompt_construction", "generation"
+    ]
+    trace = client.get(f"/traces/{payload['trace_id']}")
+    assert trace.status_code == 200
+    assert trace.json()["trace_id"] == payload["trace_id"]
+
+
+def test_trace_endpoint_rejects_unknown_and_invalid_ids(tmp_path):
+    client, _ = make_client(tmp_path)
+    assert client.get("/traces/not-a-trace").status_code == 400
+    assert client.get(f"/traces/{'a' * 32}").status_code == 404
