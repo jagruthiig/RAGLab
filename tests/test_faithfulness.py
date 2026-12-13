@@ -52,8 +52,8 @@ def test_response_faithfulness_uses_cited_evidence_and_counts_verdicts():
     )
     judge = FakeJudge(
         {
-            "BM25 uses term frequency": JudgeDecision("supported", "Directly stated."),
-            "It always beats dense retrieval": JudgeDecision(
+            "BM25 uses term frequency.": JudgeDecision("supported", "Directly stated."),
+            "It always beats dense retrieval.": JudgeDecision(
                 "insufficient", "No comparison is provided."
             ),
         }
@@ -74,7 +74,7 @@ def test_response_faithfulness_uses_all_evidence_without_inline_citations():
     citations = (SourceCitation("S1", "chunk-1", "notes.md", "Evidence."),)
     response = RAGResponse("Question?", "An uncited claim.", citations, (), False)
     judge = FakeJudge(
-        {"An uncited claim": JudgeDecision("insufficient", "Not established.")}
+        {"An uncited claim.": JudgeDecision("insufficient", "Not established.")}
     )
 
     result = evaluate_response_faithfulness(response, judge)
