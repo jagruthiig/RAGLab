@@ -11,7 +11,7 @@ from typing import Any
 
 
 def _normalize_text(value: str) -> str:
-    return " ".join(re.findall(r"\\w+", value.casefold()))
+    return " ".join(re.findall(r"\w+", value.casefold()))
 
 
 def audit_benchmark_reliability(path: str | Path) -> dict[str, Any]:
