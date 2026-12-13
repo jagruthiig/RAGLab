@@ -197,3 +197,15 @@ faithfulness. For a meaningful comparison, send the same questions against
 the same document set under each configuration, and configure current model
 pricing if you want cost estimates. The API endpoint is
 `GET /traces/tradeoffs`.
+
+
+## Answer review
+
+Trace history now lets a reviewer select a successful query, optionally enter
+a reference answer for lexical overlap scoring, and record a claim-level
+support assessment against selected evidence chunks. The API saves the result
+to the trace record, including citation structure, reference overlap, reviewed
+grounding, and cost per supported claim when cost data is available.
+
+The reviewer, not the software, supplies claim-support labels. These results
+should not be presented as automatic semantic faithfulness judgments.
