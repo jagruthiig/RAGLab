@@ -210,3 +210,11 @@ The Streamlit engineering dashboard connects to FastAPI for document uploads, qu
 ## Response diagnostics
 
 Each query response includes rule-based checks for empty retrieval, abstention despite retrieved evidence, citation problems, and unusually high pipeline latency. These are observable symptoms, not automatic root-cause conclusions. Semantic claim verdicts remain a separate optional evaluation step.
+
+
+## Pipeline traces
+
+Each successful query receives a trace ID and per-stage timings for retrieval,
+score filtering, prompt construction, and generation. The API keeps traces in
+process memory and exposes them at `GET /traces/{trace_id}`. Traces are lost
+when the API process restarts; this is an inspection aid, not durable telemetry.
