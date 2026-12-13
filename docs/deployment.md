@@ -31,6 +31,11 @@ http://localhost:8000/health; the Compose health check uses /ready.
 | `RAGLAB_RETRIEVAL_STRATEGY` | `bm25` | Built-in local retrieval strategy |
 | `RAGLAB_TOP_K` | `5` | Number of retrieved chunks |
 | `RAGLAB_ENABLE_DEFAULT_PIPELINE` | `true` in Compose | Enable the built-in local pipeline |
+| `RAGLAB_GENERATOR` | `extractive` | `extractive` or `openai` |
+| `RAGLAB_OPENAI_MODEL` | `gpt-4o-mini` | OpenAI model when selected |
+| `OPENAI_API_KEY` | unset | Provider credential; required for OpenAI generation |
+| `RAGLAB_API_KEY` | unset | Shared API key; when set, protects application endpoints |
+| `RAGLAB_REQUIRE_API_KEY` | `false` | Fail startup unless an API key is configured |
 
 The API also reads these settings directly from its process environment when
 created with the default `create_app()` arguments. Explicit arguments passed to
@@ -49,6 +54,50 @@ This baseline proves the ingestion, retrieval, citation, and persistence path wo
 The API stores each uploaded document and a small sidecar JSON file containing its original filename. When a pipeline is configured, application startup scans the upload directory, reloads supported .txt and .md files, recreates chunks using the configured chunk size/overlap, and adds them to the in-memory retriever. The document files remain the source of truth; the index is rebuilt rather than serialized.
 
 Set RAGLAB_ENABLE_DEFAULT_PIPELINE=false to start the API without the built-in pipeline. The Python create_app() default remains disabled so tests and custom applications can inject their own pipeline. Docker Compose defaults it to true. The built-in factory currently supports RAGLAB_RETRIEVAL_STRATEGY=bm25 and RAGLAB_TOP_K only; dense and hybrid startup require an embedding model and are not silently enabled.
+
+
+## Authentication and public deployment
+
+The local Compose defaults are intended for development. Before exposing the
+application through a public reverse proxy, configure a high-entropy shared key
+in the server's secret environment and set:
+
+```env
+RAGLAB_API_KEY=replace-with-a-long-random-secret
+RAGLAB_REQUIRE_API_KEY=true
+```
+
+The API accepts the key in the X-API-Key header or as a Bearer token. The
+Streamlit server forwards the same key to the API. Health and readiness probes
+remain public so container orchestration can monitor the service. OpenAPI docs
+are also public by default; disable or restrict them at the reverse proxy for
+a public deployment. This shared key is a basic service gate, not user-level
+identity, roles, or per-user authorization.
+
+Compose binds both application ports to 127.0.0.1. Put a TLS-enabled reverse
+proxy in front of them and expose only the proxy. Configure the proxy to
+restrict access to the dashboard too. Store secrets in the hosting platform's
+secret manager, not in the repository or image.
+
+For OpenAI generation, set RAGLAB_GENERATOR=openai and OPENAI_API_KEY. Keep
+RAGLAB_API_KEY and OPENAI_API_KEY distinct. The default extractive provider
+does not call an external model and is suitable for smoke tests, not production
+answer synthesis.
+
+## Runtime and persistence constraints
+
+The current API uses an in-memory retrieval index rebuilt from uploaded files
+at startup. Run a single API replica with a persistent writable volume mounted
+at the configured upload and experiment paths. Multiple API replicas would
+have independent in-memory indexes and inconsistent document visibility.
+Use scheduled volume backups and test restoration before relying on this data.
+The JSON trace and experiment stores are appropriate for a small single-node
+deployment, not high-write multi-user workloads. Move to a shared database and
+persistent vector store before horizontal scaling.
+
+The container runs as an unprivileged user. The default image includes the API,
+dashboard, and OpenAI client; dense retrieval and cross-encoder reranking need
+the optional embeddings dependencies and model storage/network planning.
 
 ## Before public deployment
 
