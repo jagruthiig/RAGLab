@@ -225,3 +225,13 @@ The results table includes answer relevance, citation structure, latency, and
 provider token/cost metrics when available. These checks are not semantic
 faithfulness evaluations. Generated answers and cited passage text are saved in
 the local generation benchmark report directory; treat those reports as sensitive.
+
+
+## Unified experiment report
+
+The Retrieval lab tab can refresh a unified report across retrieval runs,
+end-to-end answer benchmarks, and reviewed query traces. Records are grouped by
+retrieval strategy, top-k, and reranking setting. Retrieval and generation
+metrics are intentionally displayed separately: they may use different
+benchmark question sets and relevance labels. Reviewed faithfulness appears
+only when a trace has a manually submitted claim assessment.
