@@ -34,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class QueryRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
+    document_ids: list[str] | None = None
 
 
 class RetrievalConfigRequest(BaseModel):
@@ -313,6 +314,65 @@ def create_app(
     def list_documents() -> list[UploadResponse]:
         return list(app.state.documents.values())
 
+    @app.delete("/documents/{document_id}")
+    def delete_document(document_id: str) -> dict[str, str]:
+        if document_id not in app.state.documents:
+            raise HTTPException(status_code=404, detail="Document not found.")
+        target_path = None
+        for stored_path in app.state.upload_dir.iterdir():
+            if not stored_path.is_file() or stored_path.suffix.lower() not in ALLOWED_SUFFIXES:
+                continue
+            metadata_path = stored_path.with_suffix(stored_path.suffix + ".meta.json")
+            source_name = stored_path.name
+            if metadata_path.exists():
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                source_name = metadata.get("filename", stored_path.name)
+            document = load_text_file(stored_path, source=source_name)
+            if document.id == document_id:
+                target_path = stored_path
+                break
+        if target_path is None:
+            raise HTTPException(status_code=404, detail="Stored document file not found.")
+        target_path.unlink(missing_ok=True)
+        target_path.with_suffix(target_path.suffix + ".meta.json").unlink(missing_ok=True)
+        del app.state.documents[document_id]
+
+        active: RAGPipeline | None = app.state.pipeline
+        if active is not None:
+            strategy = app.state.retrieval_config.get("strategy", "bm25")
+            if strategy in {"bm25", "dense", "hybrid"}:
+                rebuilt_retriever = _build_retriever(
+                    strategy,
+                    rerank=app.state.retrieval_config.get("rerank", False),
+                    candidate_k=app.state.retrieval_config.get("candidate_k", 20),
+                )
+            else:
+                try:
+                    rebuilt_retriever = type(active.retriever)()
+                except TypeError:
+                    raise HTTPException(
+                        status_code=501,
+                        detail="This custom retriever cannot be rebuilt after deletion.",
+                    )
+            app.state.chunks = []
+            for stored_path in sorted(app.state.upload_dir.iterdir()):
+                if not stored_path.is_file() or stored_path.suffix.lower() not in ALLOWED_SUFFIXES:
+                    continue
+                metadata_path = stored_path.with_suffix(stored_path.suffix + ".meta.json")
+                source_name = stored_path.name
+                if metadata_path.exists():
+                    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                    source_name = metadata.get("filename", stored_path.name)
+                document = load_text_file(stored_path, source=source_name)
+                chunks = chunk_document(
+                    document, chunk_size=app.state.chunk_size,
+                    chunk_overlap=app.state.chunk_overlap,
+                )
+                rebuilt_retriever.add_chunks(chunks)
+                app.state.chunks.extend(chunks)
+            active.retriever = rebuilt_retriever
+        return {"deleted_document_id": document_id, "status": "deleted"}
+
     @app.post("/documents/upload", response_model=UploadResponse, status_code=201)
     async def upload_document(file: UploadFile = File(...)) -> UploadResponse:
         active: RAGPipeline | None = app.state.pipeline
@@ -376,9 +436,32 @@ def create_app(
             raise HTTPException(status_code=422, detail="question must not be blank.")
         if not app.state.documents:
             raise HTTPException(status_code=409, detail="Upload at least one document first.")
+        selected_ids = request.document_ids
+        if selected_ids is not None:
+            unknown = set(selected_ids) - set(app.state.documents)
+            if unknown:
+                raise HTTPException(status_code=404, detail="One or more selected documents were not found.")
+            if not selected_ids:
+                raise HTTPException(status_code=422, detail="Select at least one document.")
+            selected_sources = {
+                app.state.documents[doc_id].filename for doc_id in selected_ids
+            }
+            class SelectedDocumentRetriever:
+                def retrieve(self, query, *, top_k=5):
+                    candidates = active.retriever.retrieve(query, top_k=max(top_k, len(app.state.chunks)))
+                    return [
+                        item for item in candidates
+                        if item.chunk.metadata.get("source", "unknown") in selected_sources
+                    ][:top_k]
+            scoped_pipeline = RAGPipeline(
+                SelectedDocumentRetriever(), active.generator,
+                top_k=active.top_k, min_score=active.min_score,
+            )
+        else:
+            scoped_pipeline = active
         request_started = perf_counter()
         try:
-            response = active.answer(request.question)
+            response = scoped_pipeline.answer(request.question)
         except Exception as exc:
             trace_id = uuid4().hex
             duration_ms = (perf_counter() - request_started) * 1000
