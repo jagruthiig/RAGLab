@@ -14,7 +14,7 @@ COPY src ./src
 COPY streamlit_app.py ./streamlit_app.py
 COPY data/benchmark ./data/benchmark
 
-RUN pip install ".[api,dashboard,generation]" \
+RUN pip install -e ".[api,dashboard,generation]" \
     && useradd --create-home --uid 10001 raglab \
     && mkdir -p /app/data/uploads /app/reports/experiments \
     && chown -R raglab:raglab /app /home/raglab
