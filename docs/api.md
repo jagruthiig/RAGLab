@@ -231,3 +231,16 @@ The same usage and estimate are persisted in the trace record. The
 `GET /traces` summary aggregates reported tokens and any available cost
 estimates. Generators that implement only `generate(prompt)` remain
 compatible, but report no usage metadata.
+
+
+### Trace trade-off analysis
+
+`GET /traces/tradeoffs?limit=1000` groups recent traces by the retrieval
+configuration and generation model recorded when each query ran. It reports
+latency, available token/cost data, citation presence, abstention, and
+diagnostic status rates.
+
+The quality-related fields are operational signals only. Citation presence
+does not establish that a citation supports a claim, and a healthy diagnostic
+status is not a semantic faithfulness judgment. For controlled comparisons,
+use the same question set and document corpus for each configuration.
