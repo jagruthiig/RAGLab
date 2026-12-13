@@ -189,7 +189,9 @@ unless they also implement `generate_with_usage(prompt)` and return a
 The Trace history section groups persisted query traces by the active retrieval
 configuration and generation model. It reports mean latency, mean estimated
 generation cost, token usage, citation presence, abstention rate, and the
-share of traces whose deterministic diagnostics were healthy.
+share of traces whose deterministic diagnostics were healthy. After answer
+reviews are saved, it also reports mean reference-answer F1, reviewed claim
+faithfulness, and estimated cost per supported claim.
 
 These are operational signals, not a semantic answer-quality score. A cited
 answer can still be wrong, and a healthy diagnostic status does not prove
