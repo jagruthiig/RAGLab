@@ -29,13 +29,32 @@ class DenseRetriever:
 
     def retrieve(self, query: str, *, top_k: int = 5) -> list[SearchResult]:
         """Return the most relevant chunks for a natural-language question."""
+        results, _ = self.retrieve_with_trace(query, top_k=top_k)
+        return results
+
+    def retrieve_with_trace(
+        self, query: str, *, top_k: int = 5
+    ) -> tuple[list[SearchResult], dict[str, object]]:
+        """Retrieve results and return safe execution metadata for observability."""
+        from time import perf_counter
+
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query must be a non-empty string")
-        if top_k <= 0:
-            raise ValueError("top_k must be greater than 0")
+        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+            raise ValueError("top_k must be a positive integer")
 
+        started = perf_counter()
         query_embeddings = self.embedder.embed([query])
+        embedding_ms = (perf_counter() - started) * 1000
         if len(query_embeddings) != 1:
             raise ValueError("The embedder must return one vector for the query")
 
-        return self.index.search(query_embeddings[0], top_k=top_k)
+        started = perf_counter()
+        results = self.index.search(query_embeddings[0], top_k=top_k)
+        search_ms = (perf_counter() - started) * 1000
+        return results, {
+            "query_embedding_ms": embedding_ms,
+            "vector_search_ms": search_ms,
+            "index_size": len(self.index),
+            "embedding_dimension": len(query_embeddings[0]),
+        }
