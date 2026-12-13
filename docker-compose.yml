@@ -20,6 +20,7 @@ services:
     volumes:
       - raglab_uploads:/app/data/uploads
       - raglab_reports:/app/reports/experiments
+      - raglab_backups:/app/backups
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
@@ -44,3 +45,4 @@ services:
 volumes:
   raglab_uploads:
   raglab_reports:
+  raglab_backups:
