@@ -4,7 +4,7 @@ The Streamlit app is a client for FastAPI. Its four tabs provide:
 
 - Upload UTF-8 `.txt` and `.md` documents.
 - Ask questions and inspect source chunks.
-- List documents uploaded during the current API session.
+- List and delete uploaded documents. Source files are stored locally and reloaded when the API starts with a configured pipeline.
 - Configure retrieval and run the fixed benchmark.
 - Inspect an individual run's configuration, aggregate metrics, query-level ranking, latency, missed relevant chunks, and deterministic failure diagnoses.
 - Compare two runs side by side, including aggregate metric deltas and per-query differences.
@@ -49,7 +49,7 @@ The experiment panel compares selected methods on the fixed benchmark. It report
 
 ## Current boundaries
 
-This is a local engineering prototype. Uploaded documents and retrieval indexes are in memory and disappear when the API restarts. Experiment JSON records persist on the local filesystem. Dense retrieval and reranking download models on first use. The API has no authentication or rate limiting and should not be exposed publicly.
+This is a local engineering prototype. Uploaded source files are stored under `data/uploads/` by default and are reloaded when the API starts with a configured pipeline. The retrieval index is rebuilt in memory; it is not a persistent vector database. Experiment and trace records are stored as local JSON files. Dense retrieval and reranking may download models on first use. The API has no authentication or rate limiting by default, so do not expose it directly to the public internet.
 
 
 ## Ablation studies
