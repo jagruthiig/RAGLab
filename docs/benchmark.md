@@ -103,3 +103,17 @@ structure-aware chunking, reranker candidate limits, reranking cost, citation
 support, abstention, held-out evaluation, and near-duplicate query leakage.
 These examples broaden the smoke test, but they are still authored from a
 small synthetic corpus and are not representative of production traffic.
+
+
+## Answerability benchmark
+
+Questions whose answers are absent from the corpus are tracked separately in
+`data/benchmark/answerability_cases.json`. This avoids forcing an
+unanswerable question into the retrieval relevance schema, which requires at
+least one relevant source and passage.
+
+The separate development set currently has three answerable and three
+unanswerable questions. Run `python scripts/validate_benchmark.py` to check
+both benchmark datasets and print their counts. The answerability set is
+intended to exercise the pipeline's abstention behavior; it is too small to
+support claims about real-world false-answer rates.
