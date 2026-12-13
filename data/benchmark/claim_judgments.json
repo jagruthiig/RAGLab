@@ -1,0 +1,104 @@
+{
+  "description": "Small hand-labelled claim/evidence set for checking whether an automated faithfulness judge agrees with human annotations. Labels are illustrative development annotations, not a production gold standard.",
+  "cases": [
+    {
+      "id": "bm25-supported-1",
+      "claim": "BM25 scores query terms using term frequency, inverse document frequency, and document length normalization.",
+      "human_verdict": "supported",
+      "evidence": [
+        {
+          "id": "bm25-notes",
+          "text": "BM25 is a keyword retrieval method. It scores query terms using term frequency, inverse document frequency, and document length normalization."
+        }
+      ]
+    },
+    {
+      "id": "reranker-supported-1",
+      "claim": "A reranker cannot recover evidence that the first-stage retriever did not retrieve.",
+      "human_verdict": "supported",
+      "evidence": [
+        {
+          "id": "reranking-notes",
+          "text": "A reranker cannot recover evidence that the first-stage retriever did not retrieve. Candidate recall therefore places an upper bound on what the reranking stage can return."
+        }
+      ]
+    },
+    {
+      "id": "generation-supported-1",
+      "claim": "A citation label does not prove that the cited passage entails the associated claim.",
+      "human_verdict": "supported",
+      "evidence": [
+        {
+          "id": "generation-notes",
+          "text": "A citation should point to the source passage that supports the associated claim. Merely including a source label in an answer does not prove that the cited passage entails the claim."
+        }
+      ]
+    },
+    {
+      "id": "bm25-contradicted-1",
+      "claim": "BM25 understands synonyms without any additional semantic component.",
+      "human_verdict": "contradicted",
+      "evidence": [
+        {
+          "id": "bm25-notes",
+          "text": "BM25 is useful for exact terms, product names, identifiers, and technical vocabulary."
+        }
+      ]
+    },
+    {
+      "id": "reranker-contradicted-1",
+      "claim": "A reranker can recover any relevant passage even when the first-stage retriever missed it.",
+      "human_verdict": "contradicted",
+      "evidence": [
+        {
+          "id": "reranking-notes",
+          "text": "A reranker cannot recover evidence that the first-stage retriever did not retrieve. Candidate recall therefore places an upper bound on what the reranking stage can return."
+        }
+      ]
+    },
+    {
+      "id": "generation-contradicted-1",
+      "claim": "Adding a source label to a sentence guarantees that the source supports the sentence.",
+      "human_verdict": "contradicted",
+      "evidence": [
+        {
+          "id": "generation-notes",
+          "text": "Merely including a source label in an answer does not prove that the cited passage entails the claim."
+        }
+      ]
+    },
+    {
+      "id": "bm25-insufficient-1",
+      "claim": "BM25 always performs better than dense retrieval on technical questions.",
+      "human_verdict": "insufficient",
+      "evidence": [
+        {
+          "id": "bm25-notes",
+          "text": "BM25 is useful for exact terms, product names, identifiers, and technical vocabulary."
+        }
+      ]
+    },
+    {
+      "id": "chunking-insufficient-1",
+      "claim": "A fixed chunk size of 500 characters is optimal for every corpus.",
+      "human_verdict": "insufficient",
+      "evidence": [
+        {
+          "id": "chunking-notes",
+          "text": "The right chunk size depends on the documents, questions, embedding model, and context budget. It should be measured with a representative retrieval benchmark rather than chosen from a universal rule."
+        }
+      ]
+    },
+    {
+      "id": "evaluation-insufficient-1",
+      "claim": "A benchmark with only development questions proves production performance.",
+      "human_verdict": "insufficient",
+      "evidence": [
+        {
+          "id": "evaluation-design",
+          "text": "A development set is useful for debugging and selecting parameters. A held-out test set should remain untouched during tuning and should be used only for final evaluation."
+        }
+      ]
+    }
+  ]
+}
