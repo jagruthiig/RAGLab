@@ -49,8 +49,41 @@ class HybridRetriever:
         if top_k <= 0:
             raise ValueError("top_k must be greater than 0")
 
-        dense_results = self.dense_retriever.retrieve(query, top_k=top_k)
-        keyword_results = self.keyword_retriever.retrieve(query, top_k=top_k)
+        results, _ = self.retrieve_with_trace(query, top_k=top_k)
+        return results
+
+    def retrieve_with_trace(
+        self, query: str, *, top_k: int = 5
+    ) -> tuple[list[SearchResult], dict[str, object]]:
+        """Fuse both rankings and report component timing and candidate counts."""
+        from time import perf_counter
+
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("query must be a non-empty string")
+        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
+            raise ValueError("top_k must be greater than 0")
+
+        details: dict[str, object] = {"rrf_k": self.rrf_k}
+        component_counts: dict[str, int] = {}
+        component_times: dict[str, float] = {}
+        component_results = []
+        for name, retriever in (
+            ("dense", self.dense_retriever),
+            ("bm25", self.keyword_retriever),
+        ):
+            started = perf_counter()
+            traced = getattr(retriever, "retrieve_with_trace", None)
+            if callable(traced):
+                found, component_details = traced(query, top_k=top_k)
+                details[name] = component_details
+            else:
+                found = retriever.retrieve(query, top_k=top_k)
+            component_times[name] = (perf_counter() - started) * 1000
+            component_counts[name] = len(found)
+            component_results.append(found)
+        dense_results, keyword_results = component_results
+        details["component_latency_ms"] = component_times
+        details["component_result_counts"] = component_counts
 
         fused: dict[str, tuple[SearchResult, float, int]] = {}
         next_order = 0
@@ -72,7 +105,10 @@ class HybridRetriever:
                     next_order += 1
 
         ranked = sorted(fused.values(), key=lambda item: (-item[1], item[2]))
-        return [
+        results = [
             SearchResult(chunk=result.chunk, score=score)
             for result, score, _ in ranked[:top_k]
         ]
+        details["unique_fused_candidates"] = len(fused)
+        details["returned_count"] = len(results)
+        return results, details
