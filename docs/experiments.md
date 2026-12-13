@@ -168,3 +168,29 @@ external model runtimes, hardware, and future stochastic components may vary.
 A recorded environment snapshot improves reproducibility but does not guarantee
 bit-for-bit identical results. Compare repeated runs on the same machine,
 benchmark, and configuration before comparing environments.
+
+
+## Statistical comparison of repeated runs
+
+When two retrieval configurations have repeated-run groups, use
+`compare_repeated_groups` or `POST /experiments/statistical-compare`.
+The comparison first averages each query's metric across repetitions, then
+resamples paired queries with replacement. This preserves the fact that both
+retrievers answered the same benchmark questions.
+
+The response includes the mean paired difference (second group minus first),
+a percentile 95% bootstrap confidence interval, and a two-sided centered
+bootstrap p-value. Positive differences favor the second group for
+higher-is-better metrics such as Recall, nDCG, and MRR. Each group must contain
+at least two repetitions, use one consistent configuration internally, and
+contain the same benchmark questions. At least two common questions are
+required.
+
+The bootstrap resampling unit is the benchmark question, not an individual
+repetition. Repetitions are averaged within each question before resampling.
+This avoids treating repeated measurements of the same question as independent
+questions. The p-value is a centered-bootstrap approximation, not an exact
+randomization test. A small fixed benchmark produces wide uncertainty and
+limited generalization; interpret these results as exploratory, not as proof
+that one retriever is universally better. The bootstrap seed controls the
+resampling calculation, not model execution.
