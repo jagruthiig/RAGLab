@@ -129,3 +129,24 @@ Trace records are currently held in process memory, so they are not durable
 across restarts and are not yet connected to experiment-run IDs. Timings are
 measured inside the pipeline and exclude HTTP request overhead. Failed stages
 that raise exceptions are not yet persisted as traces.
+
+
+## Persistent trace history
+
+The API writes each query trace to an individual JSON file. By default the
+directory is `reports/experiments/traces/`; pass `trace_dir` to
+`create_app` to choose another location. The `GET /traces?limit=100`
+endpoint returns recent records and stage summaries (count, mean, median,
+maximum duration, and failure count). The Ask tab shows the history, stage
+summary, and a status filter.
+
+A failed retrieval or generation call is recorded with status `error`, its
+elapsed pipeline time, and a bounded exception message. Its trace ID is
+returned in the `X-Trace-ID` response header. Since the pipeline currently
+raises before returning a response, failed calls are represented as one
+pipeline-level error stage rather than a partial breakdown of internal stages.
+
+Trace records are local JSON runtime data. They survive API restarts when the
+same trace directory is reused, but are not a distributed telemetry system.
+They are not yet linked to retrieval experiment IDs, and the current history
+endpoint summarizes only the records it loads (up to the requested limit).
