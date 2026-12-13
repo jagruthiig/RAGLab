@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Protocol
+from typing import Literal, Protocol
+from uuid import uuid4
 
 from raglab.vector_store import SearchResult
 
@@ -27,6 +28,19 @@ class SourceCitation:
 
 
 @dataclass(frozen=True, slots=True)
+class TraceStage:
+    name: str
+    duration_ms: float
+    status: Literal['success', 'skipped'] = 'success'
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineTrace:
+    trace_id: str
+    stages: tuple[TraceStage, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RAGResponse:
     """Generated answer and the evidence supplied to the model."""
 
@@ -36,6 +50,7 @@ class RAGResponse:
     retrieved: tuple[SearchResult, ...]
     abstained: bool
     latency_ms: float = 0.0
+    trace: PipelineTrace | None = None
 
 
 class RAGPipeline:
@@ -69,48 +84,57 @@ class RAGPipeline:
             raise ValueError("question must be a non-empty string")
 
         started = perf_counter()
-        results: list[SearchResult] = self.retriever.retrieve(
-            question,
-            top_k=self.top_k,
-        )
+        trace_id = uuid4().hex
+        stages: list[TraceStage] = []
+
+        stage_started = perf_counter()
+        results: list[SearchResult] = self.retriever.retrieve(question, top_k=self.top_k)
+        stages.append(TraceStage('retrieval', (perf_counter() - stage_started) * 1000))
+
+        stage_started = perf_counter()
         if self.min_score is not None:
             results = [result for result in results if result.score >= self.min_score]
+        stages.append(TraceStage('score_filter', (perf_counter() - stage_started) * 1000))
 
         if not results:
+            stages.append(TraceStage('prompt_construction', 0.0, 'skipped'))
+            stages.append(TraceStage('generation', 0.0, 'skipped'))
             return RAGResponse(
                 question=question,
                 answer="I couldn't find relevant information in the provided documents.",
-                citations=(),
-                retrieved=(),
-                abstained=True,
+                citations=(), retrieved=(), abstained=True,
                 latency_ms=(perf_counter() - started) * 1000,
+                trace=PipelineTrace(trace_id, tuple(stages)),
             )
 
+        stage_started = perf_counter()
         citations = tuple(
             SourceCitation(
-                label=f"S{index}",
+                label=f'S{index}',
                 chunk_id=result.chunk.id,
-                source=result.chunk.metadata.get("source", "unknown"),
+                source=result.chunk.metadata.get('source', 'unknown'),
                 text=result.chunk.text,
             )
             for index, result in enumerate(results, start=1)
         )
         prompt = build_grounded_prompt(question, citations)
+        stages.append(TraceStage('prompt_construction', (perf_counter() - stage_started) * 1000))
+
+        stage_started = perf_counter()
         generated = self.generator.generate(prompt).strip()
+        stages.append(TraceStage('generation', (perf_counter() - stage_started) * 1000))
         if not generated:
-            raise ValueError("The text generator returned an empty answer")
-        abstained = generated.startswith("[ABSTAIN]")
-        answer = generated.removeprefix("[ABSTAIN]").strip() if abstained else generated
+            raise ValueError('The text generator returned an empty answer')
+        abstained = generated.startswith('[ABSTAIN]')
+        answer = generated.removeprefix('[ABSTAIN]').strip() if abstained else generated
         if not answer:
-            raise ValueError("The text generator returned an empty answer")
+            raise ValueError('The text generator returned an empty answer')
 
         return RAGResponse(
-            question=question,
-            answer=answer,
-            citations=citations,
-            retrieved=tuple(results),
-            abstained=abstained,
+            question=question, answer=answer, citations=citations,
+            retrieved=tuple(results), abstained=abstained,
             latency_ms=(perf_counter() - started) * 1000,
+            trace=PipelineTrace(trace_id, tuple(stages)),
         )
 
 
