@@ -62,6 +62,7 @@ def test_upload_then_query_returns_answer_and_sources(tmp_path):
 
     assert answer.status_code == 200
     assert answer.json()["answer"] == "The document says this is a test [S1]."
+    assert answer.json()["latency_ms"] >= 0
     assert answer.json()["citations"][0]["source"] == "notes.md"
 
 
