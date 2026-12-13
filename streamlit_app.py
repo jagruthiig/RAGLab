@@ -383,6 +383,62 @@ try:
                 st.info(answer_result["interpretation_note"])
 
             st.divider()
+            st.subheader("Unified experiment report")
+            st.caption(
+                "Bring retrieval runs, generated-answer benchmarks, and manually "
+                "reviewed query traces together by retrieval configuration."
+            )
+            if st.button("Refresh unified report"):
+                response = client.get("/experiments/report")
+                response.raise_for_status()
+                st.session_state["unified_experiment_report"] = response.json()
+
+            unified_report = st.session_state.get("unified_experiment_report")
+            if unified_report:
+                st.caption(
+                    f"{unified_report['retrieval_run_count']} retrieval run(s) · "
+                    f"{unified_report['generation_run_count']} answer run(s) · "
+                    f"{unified_report['reviewed_trace_count']} reviewed trace(s)"
+                )
+                for row in unified_report["configurations"]:
+                    config = row["configuration"]
+                    heading = (
+                        f"{config.get('strategy', 'custom')} · "
+                        f"top-k {config.get('top_k', '—')} · "
+                        f"rerank {config.get('rerank', '—')}"
+                    )
+                    with st.expander(heading):
+                        st.write("Retrieval benchmark runs")
+                        if row["retrieval_runs"]:
+                            st.dataframe(
+                                [{"Run": run["name"], **run["metrics"]}
+                                 for run in row["retrieval_runs"]],
+                                use_container_width=True, hide_index=True,
+                            )
+                        else:
+                            st.caption("No retrieval benchmark runs for this configuration.")
+                        st.write("Generated-answer benchmark runs")
+                        if row["generation_runs"]:
+                            st.dataframe(
+                                [{"Run": run["name"], **run["metrics"]}
+                                 for run in row["generation_runs"]],
+                                use_container_width=True, hide_index=True,
+                            )
+                        else:
+                            st.caption("No answer benchmark runs for this configuration.")
+                        st.write("Reviewed query traces")
+                        st.json({
+                            "reviewed_trace_count": row["reviewed_trace_count"],
+                            "mean_reviewed_answer_relevance_f1":
+                                row["mean_reviewed_answer_relevance_f1"],
+                            "mean_reviewed_faithfulness": row["mean_reviewed_faithfulness"],
+                            "mean_reviewed_cost_per_supported_claim_usd":
+                                row["mean_reviewed_cost_per_supported_claim_usd"],
+                        })
+                for note in unified_report["interpretation_notes"]:
+                    st.info(note)
+
+            st.divider()
             st.subheader("Controlled ablation study")
             st.caption(
                 "Change chunking and ranking parameters while keeping the benchmark fixed. "
