@@ -117,3 +117,20 @@ unanswerable questions. Run `python scripts/validate_benchmark.py` to check
 both benchmark datasets and print their counts. The answerability set is
 intended to exercise the pipeline's abstention behavior; it is too small to
 support claims about real-world false-answer rates.
+
+
+## Reliability audit
+
+The structural validator is complemented by a non-blocking reliability audit in
+`raglab.evaluation_audit.audit_benchmark_reliability`. It flags normalized
+duplicate questions, equivalent questions assigned to different splits,
+reused evidence text across cases, and mismatches between positive source and
+passage labels. These are review warnings, not automatic proof that an
+annotation is wrong. The audit is included in `python scripts/validate_benchmark.py`.
+
+The same module exposes `audit_metric_record` for checking metric payloads.
+It preserves missing values as missing, flags non-finite or non-numeric values,
+checks bounded metrics for values outside [0, 1], and flags negative latency,
+cost, or token counts. It does not silently replace missing measurements with
+zero. Neither audit can determine semantic relevance or faithfulness; human
+review remains necessary.
