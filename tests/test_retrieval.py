@@ -97,3 +97,17 @@ def test_query_embedder_must_return_exactly_one_vector() -> None:
 
     with pytest.raises(ValueError, match="one vector for the query"):
         retriever.retrieve("question")
+
+
+def test_dense_trace_reports_embedding_and_index_details() -> None:
+    embedder = FakeEmbedder({"cats": [1.0, 0.0], "question": [1.0, 0.0]})
+    retriever = DenseRetriever(embedder)
+    retriever.add_chunks([make_chunk("cat", "cats")])
+
+    results, details = retriever.retrieve_with_trace("question", top_k=2)
+
+    assert [item.chunk.id for item in results] == ["cat"]
+    assert details["index_size"] == 1
+    assert details["embedding_dimension"] == 2
+    assert details["query_embedding_ms"] >= 0
+    assert details["vector_search_ms"] >= 0
