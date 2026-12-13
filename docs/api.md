@@ -4,43 +4,28 @@ The API exposes document Q&A, retrieval configuration, and fixed-dataset retriev
 
 ## Install and run
 
-```powershell
-pip install -e ".[dev,api,generation]"
-```
-
-For dense/hybrid retrieval or reranking, also install Sentence Transformers:
+For the default local API and dashboard, install the project from the repository root:
 
 ```powershell
-pip install -e ".[dev,api,generation,embeddings]"
+python -m pip install -e ".[api,dashboard,dev]"
 ```
 
-Create `serve.py` in the repository root:
-
-```python
-from raglab.api import create_app
-from raglab.bm25 import BM25Retriever
-from raglab.rag import OpenAIChatGenerator, RAGPipeline
-
-pipeline = RAGPipeline(
-    BM25Retriever(),
-    OpenAIChatGenerator(
-        model="gpt-4o-mini",
-        # Supply current provider pricing in USD per million tokens
-        # if you want RAGLab to estimate generation cost.
-        input_cost_per_million_tokens=None,
-        output_cost_per_million_tokens=None,
-    ),
-    top_k=5,
-)
-app = create_app(pipeline)
-```
-
-Run it:
+Enable the built-in BM25 pipeline before starting FastAPI:
 
 ```powershell
-$env:OPENAI_API_KEY = "your-api-key"
-uvicorn serve:app --reload
+$env:RAGLAB_ENABLE_DEFAULT_PIPELINE = "true"
+python -m uvicorn raglab.api:app --reload
 ```
+
+The default generator is an extractive baseline and does not require an API key. In a second terminal, activate the same virtual environment and start the dashboard with `python -m streamlit run streamlit_app.py`.
+
+For dense/hybrid retrieval or reranking, install the embeddings extra:
+
+```powershell
+python -m pip install -e ".[embeddings]"
+```
+
+For a custom pipeline or the optional OpenAI generator, see [generation.md](generation.md). The custom `create_app(pipeline)` interface remains available for applications that supply their own retriever and generator.
 
 ## Endpoints
 
@@ -75,7 +60,7 @@ The `/query` response includes `latency_ms`, measuring retrieval, evidence prepa
 }
 ```
 
-Changing the strategy rebuilds the retrieval index from chunks uploaded during the current API process. Dense and hybrid methods require the embeddings extra. Enabling reranking also requires Sentence Transformers and downloads the cross-encoder model on first use.
+Changing the strategy rebuilds the in-memory retrieval index from the document library in the configured upload directory. Dense and hybrid methods require the embeddings extra. Enabling reranking also requires Sentence Transformers and downloads the cross-encoder model on first use.
 
 ## Experiment request example
 
@@ -91,7 +76,7 @@ Experiments use the checked-in eight-document, thirteen-question development ben
 
 ## Limits
 
-Uploads are limited to 5 MB and support UTF-8 text and Markdown. Uploaded documents and active indexes are held in memory; restarting the API clears them. Experiment history is stored as local JSON files. There is no authentication, rate limiting, persistent document index, or production deployment hardening.
+Uploads are limited to 5 MB and support UTF-8 text and Markdown. Uploaded source files are stored on disk (by default in `data/uploads/`) and are reloaded when the API starts with a configured pipeline; the retrieval index itself is rebuilt in memory and is not a persistent vector database. Experiment records and query traces are stored as local JSON files. A shared API key can be enabled with `RAGLAB_API_KEY` and `RAGLAB_REQUIRE_API_KEY=true`, but there is no rate limiting or user-level authorization. This is a single-instance engineering prototype, not a production-hardened multi-user service.
 
 
 ## Inspect and compare experiments
