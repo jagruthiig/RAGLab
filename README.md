@@ -189,7 +189,7 @@ See [docs/generation.md](docs/generation.md) for an example. The core pipeline c
 
 ## Check generated citations
 
-The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim. See [docs/answer-evaluation.md](docs/answer-evaluation.md) for reference-answer comparisons and human-labelled claim review. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
+The answer-evaluation module checks whether inline labels such as `[S1]` refer to chunks supplied to the model. It also reports citation precision and sentence-level citation coverage. These checks do not prove that a cited chunk supports the claim. See [docs/answer-evaluation.md](docs/answer-evaluation.md) for reference-answer comparisons, human-labelled claim review, and abstention evaluation against answerable/unanswerable questions. See [docs/answer-evaluation.md](docs/answer-evaluation.md).
 
 
 ## Evaluate generated answers
