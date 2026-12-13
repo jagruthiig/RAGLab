@@ -205,3 +205,8 @@ The FastAPI layer supports uploads, questions, retrieval configuration (BM25/den
 ## Streamlit interface
 
 The Streamlit engineering dashboard connects to FastAPI for document uploads, question answering, citation inspection, retrieval configuration, fixed-benchmark comparisons, per-query failure analysis, and experiment comparison. Install the optional dashboard dependencies and follow [docs/dashboard.md](docs/dashboard.md).
+
+
+## Response diagnostics
+
+Each query response includes rule-based checks for empty retrieval, abstention despite retrieved evidence, citation problems, and unusually high pipeline latency. These are observable symptoms, not automatic root-cause conclusions. Semantic claim verdicts remain a separate optional evaluation step.
