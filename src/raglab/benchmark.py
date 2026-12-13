@@ -159,9 +159,7 @@ def load_benchmark_cases(
     split: str | None = None,
 ) -> list[EvaluationCase]:
     """Map benchmark source labels to the chunk IDs created from those sources."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
-        raise ValueError("Benchmark file must contain a 'cases' list")
+    data = _read_benchmark_data(path, split)
 
     source_to_ids: dict[str, list[str]] = {}
     for chunk in chunks:
@@ -254,9 +252,7 @@ def load_source_benchmark_cases(
     split: str | None = None,
 ) -> list[SourceEvaluationCase]:
     """Load query relevance judgments without expanding sources into chunks."""
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
-        raise ValueError("Benchmark file must contain a 'cases' list")
+    data = _read_benchmark_data(path, split)
 
     cases: list[SourceEvaluationCase] = []
     for item in data["cases"]:
@@ -287,9 +283,7 @@ def load_passage_benchmark_cases(
     Each passage text must occur exactly once in its declared source. This
     keeps annotations readable while ensuring evaluation uses stable offsets.
     """
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or not isinstance(data.get("cases"), list):
-        raise ValueError("Benchmark file must contain a 'cases' list")
+    data = _read_benchmark_data(path, split)
 
     document_texts = {
         document.metadata.get("source", ""): document.text
