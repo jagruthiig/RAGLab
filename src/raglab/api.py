@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from raglab.chunking import chunk_document
 from raglab.documents import load_directory, load_text_file
 from raglab.rag import RAGPipeline
+from raglab.diagnostics import diagnose_response
 from raglab.retrieval import DenseRetriever
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -83,12 +84,20 @@ class CitationOutput(BaseModel):
     text: str
 
 
+class DiagnosticOutput(BaseModel):
+    code: str
+    severity: Literal["info", "warning", "error"]
+    message: str
+    evidence: dict[str, object]
+
+
 class QueryResponse(BaseModel):
     question: str
     answer: str
     abstained: bool
     latency_ms: float
     citations: list[CitationOutput]
+    diagnostics: list[DiagnosticOutput]
 
 
 class UploadResponse(BaseModel):
@@ -234,6 +243,10 @@ def create_app(
             citations=[
                 CitationOutput(label=c.label, chunk_id=c.chunk_id, source=c.source, text=c.text)
                 for c in response.citations
+            ],
+            diagnostics=[
+                DiagnosticOutput(**item)
+                for item in diagnose_response(response).to_dict()["diagnostics"]
             ],
         )
 
