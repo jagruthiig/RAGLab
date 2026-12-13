@@ -439,6 +439,8 @@ def test_query_returns_trace_and_trace_can_be_inspected(tmp_path):
     assert [stage["name"] for stage in payload["stages"]] == [
         "retrieval", "score_filter", "prompt_construction", "generation"
     ]
+    assert payload["stages"][0]["details"]["strategy"] == "FakeRetriever"
+    assert payload["stages"][0]["details"]["returned_count"] == 1
     trace = client.get(f"/traces/{payload['trace_id']}")
     assert trace.status_code == 200
     assert trace.json()["trace_id"] == payload["trace_id"]
