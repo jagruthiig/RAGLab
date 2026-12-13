@@ -92,3 +92,19 @@ compared with the existing tools.
 
 The seed field is recorded as metadata; it is not globally applied and does
 not guarantee deterministic model execution.
+
+
+## Statistical comparison
+
+After saving at least two repeated-run groups and refreshing experiment
+history, the Retrieval lab can compare them with a paired bootstrap. Select
+the baseline and candidate groups and a metric such as Recall@K, nDCG@K, or
+MRR. The result shows the candidate-minus-baseline mean difference, a 95%
+bootstrap confidence interval, and a two-sided bootstrap p-value.
+
+Each group's repetitions must use the same configuration and benchmark
+questions. The method averages repetitions per question, then resamples
+paired questions. This keeps repeated calls for one question from being
+mistaken for independent questions. The current benchmark is small, so use
+the statistics as exploratory evidence rather than a final significance
+claim.
