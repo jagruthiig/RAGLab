@@ -40,7 +40,9 @@ def test_paired_bootstrap_detects_consistent_positive_difference():
 def test_paired_bootstrap_rejects_nonmatching_query_sets():
     records = [
         make_record("a", 1, {"q1": 0.0, "q2": 0.5}),
+        make_record("a", 2, {"q1": 0.0, "q2": 0.5}),
         make_record("b", 1, {"q1": 0.5, "q3": 1.0}),
+        make_record("b", 2, {"q1": 0.5, "q3": 1.0}),
     ]
 
     with pytest.raises(ValueError, match="same benchmark"):
@@ -50,8 +52,19 @@ def test_paired_bootstrap_rejects_nonmatching_query_sets():
 def test_paired_bootstrap_requires_two_queries():
     records = [
         make_record("a", 1, {"q1": 0.0}),
+        make_record("a", 2, {"q1": 0.0}),
         make_record("b", 1, {"q1": 1.0}),
+        make_record("b", 2, {"q1": 1.0}),
     ]
 
     with pytest.raises(ValueError, match="at least two"):
+        compare_repeated_groups(records, "a", "b", "recall@1")
+
+
+def test_paired_bootstrap_requires_repeated_runs_in_each_group():
+    records = [
+        make_record("a", 1, {"q1": 0.0, "q2": 0.5}),
+        make_record("b", 1, {"q1": 0.5, "q2": 1.0}),
+    ]
+    with pytest.raises(ValueError, match="at least two measured"):
         compare_repeated_groups(records, "a", "b", "recall@1")
