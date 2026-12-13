@@ -405,7 +405,6 @@ def create_app(
             record = {
                 "trace_id": response.trace.trace_id,
                 "configuration": dict(app.state.retrieval_config),
-                "abstained": response.abstained,
                 "citation_count": len(response.citations),
                 "diagnostics": {
                     "status": diagnostic_record["status"],
