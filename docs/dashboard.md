@@ -22,34 +22,32 @@ Dense/hybrid retrieval and cross-encoder reranking additionally need:
 pip install -e ".[embeddings]"
 ```
 
-## Start the backend
+## Start the app locally
 
-Create `serve.py` using [api.md](api.md), then run:
-
-```powershell
-$env:OPENAI_API_KEY = "your-api-key"
-uvicorn serve:app --reload
-```
-
-## Start the dashboard
-
-In a second terminal:
+For the default local setup, follow the complete two-terminal instructions in the [README](../README.md#run-raglab-locally). In short, install `.[api,dashboard,dev]`, enable the built-in pipeline, and start the API:
 
 ```powershell
-streamlit run streamlit_app.py
+$env:RAGLAB_ENABLE_DEFAULT_PIPELINE = "true"
+python -m uvicorn raglab.api:app --reload
 ```
 
-The default backend address is `http://127.0.0.1:8000`; change it in the sidebar if needed.
+In a second terminal, activate the same virtual environment and run:
+
+```powershell
+python -m streamlit run streamlit_app.py
+```
+
+The default backend address is `http://127.0.0.1:8000`; change it in the dashboard sidebar if needed. This default uses BM25 and the extractive baseline, so an OpenAI key is not required. For a custom pipeline or OpenAI generation setup, see [api.md](api.md) and [generation.md](generation.md).
 
 ## Retrieval lab
 
-Choose BM25, dense, or hybrid retrieval, set top-K, and optionally enable cross-encoder reranking. Applying a configuration rebuilds the index from documents uploaded in the current API process.
+Choose BM25, dense, or hybrid retrieval, set top-K, and optionally enable cross-encoder reranking. Applying a configuration rebuilds the in-memory index from the document library stored in the configured upload directory.
 
 The experiment panel compares selected methods on the fixed benchmark. It reports Recall@K, nDCG@K, MRR, and latency, and stores the complete per-query records on the backend. Refresh history to load saved runs, inspect any run's ranked chunks and misses, or compare two runs. Metric deltas are descriptive; the small benchmark does not support claims of statistical significance.
 
 ## Current boundaries
 
-This is a local engineering prototype. Uploaded source files are stored under `data/uploads/` by default and are reloaded when the API starts with a configured pipeline. The retrieval index is rebuilt in memory; it is not a persistent vector database. Experiment and trace records are stored as local JSON files. Dense retrieval and reranking may download models on first use. The API has no authentication or rate limiting by default, so do not expose it directly to the public internet.
+This is a local engineering prototype. Uploaded source files are stored under `data/uploads/` by default and are reloaded when the API starts with a configured pipeline. The retrieval index is rebuilt in memory; it is not a persistent vector database. Experiment and trace records are stored as local JSON files. Dense retrieval and reranking may download models on first use. A shared API key can be enabled with `RAGLAB_API_KEY` and `RAGLAB_REQUIRE_API_KEY=true`, but there is no rate limiting or user-level authorization. Do not expose the API or dashboard directly to the public internet; read [SECURITY.md](../SECURITY.md) before deployment.
 
 
 ## Ablation studies
@@ -124,11 +122,7 @@ score filtering, prompt construction, and generation. Stages that do not run
 because retrieval returns no evidence are marked `skipped`. The Ask tab
 displays these timings.
 
-The API exposes `GET /traces/{trace_id}` for inspecting the recorded trace.
-Trace records are currently held in process memory, so they are not durable
-across restarts and are not yet connected to experiment-run IDs. Timings are
-measured inside the pipeline and exclude HTTP request overhead. Failed stages
-that raise exceptions are not yet persisted as traces.
+The API exposes `GET /traces/{trace_id}` for inspecting a recorded trace. Trace history is also written to local JSON files under `reports/experiments/traces/` by default, so records survive an API restart when the same trace directory is retained. Traces are not yet linked to retrieval experiment-run IDs. Timings are measured inside the pipeline and exclude HTTP request overhead.
 
 
 ## Persistent trace history
