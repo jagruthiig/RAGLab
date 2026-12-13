@@ -31,6 +31,7 @@ class RuntimeSettings:
     generator_provider: str = "extractive"
     openai_model: str = "gpt-4o-mini"
     api_key: str | None = None
+    openai_api_key: str | None = None
     require_api_key: bool = False
 
     def __post_init__(self) -> None:
@@ -66,6 +67,7 @@ class RuntimeSettings:
             generator_provider=os.getenv("RAGLAB_GENERATOR", "extractive").casefold(),
             openai_model=os.getenv("RAGLAB_OPENAI_MODEL", "gpt-4o-mini"),
             api_key=os.getenv("RAGLAB_API_KEY") or None,
+            openai_api_key=os.getenv("OPENAI_API_KEY") or None,
             require_api_key=os.getenv("RAGLAB_REQUIRE_API_KEY", "false").casefold()
             in {"1", "true", "yes", "on"},
         )
