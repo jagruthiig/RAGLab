@@ -127,3 +127,28 @@ def test_openai_generator_import_is_lazy(monkeypatch) -> None:
 
     generator = OpenAIChatGenerator(api_key="test-key")
     assert generator.generate("prompt") == "Generated [S1]."
+
+
+def test_rag_pipeline_marks_explicit_generator_abstention():
+    retriever = FakeRetriever(
+        [make_result("chunk-1", "bm25.md", "BM25 uses term frequency.")]
+    )
+    generator = FakeGenerator("[ABSTAIN] The documents do not contain enough information.")
+
+    response = RAGPipeline(retriever, generator).answer("Who founded the company?")
+
+    assert response.abstained is True
+    assert response.answer == "The documents do not contain enough information."
+    assert "[ABSTAIN]" in generator.prompt
+
+
+def test_rag_pipeline_keeps_supported_answer_non_abstained():
+    retriever = FakeRetriever(
+        [make_result("chunk-1", "bm25.md", "BM25 uses term frequency.")]
+    )
+    generator = FakeGenerator("BM25 uses term frequency [S1].")
+
+    response = RAGPipeline(retriever, generator).answer("How does BM25 work?")
+
+    assert response.abstained is False
+    assert response.answer == "BM25 uses term frequency [S1]."
