@@ -791,6 +791,30 @@ def create_app(
 
         return load_experiment_history(app.state.experiment_dir)
 
+    @app.get("/experiments/report")
+    def unified_experiment_report() -> dict[str, object]:
+        """Combine retrieval runs, answer benchmarks, and reviewed query traces."""
+        from raglab.experiments import load_experiment_history
+        from raglab.reporting import build_unified_report
+
+        generation_records = []
+        generation_dir = app.state.experiment_dir / "generation"
+        if generation_dir.exists():
+            import json
+
+            for path in generation_dir.glob("*.json"):
+                try:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    continue
+                if isinstance(record, dict):
+                    generation_records.append(record)
+        retrieval_records = load_experiment_history(app.state.experiment_dir)
+        trace_records = load_trace_history(app.state.trace_dir, limit=5000)
+        return build_unified_report(
+            retrieval_records, generation_records, trace_records
+        )
+
     @app.post("/experiments/recommend")
     def recommend_optimization(request: OptimizationRecommendationRequest) -> dict[str, object]:
         """Recommend saved configurations using quality and latency trade-offs."""
