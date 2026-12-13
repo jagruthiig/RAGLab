@@ -91,6 +91,12 @@ class DiagnosticOutput(BaseModel):
     evidence: dict[str, object]
 
 
+class TraceStageOutput(BaseModel):
+    name: str
+    duration_ms: float
+    status: Literal['success', 'skipped']
+
+
 class QueryResponse(BaseModel):
     question: str
     answer: str
@@ -98,6 +104,8 @@ class QueryResponse(BaseModel):
     latency_ms: float
     citations: list[CitationOutput]
     diagnostics: list[DiagnosticOutput]
+    trace_id: str
+    stages: list[TraceStageOutput]
 
 
 class UploadResponse(BaseModel):
@@ -155,6 +163,7 @@ def create_app(
     app.state.chunk_size = chunk_size
     app.state.chunk_overlap = chunk_overlap
     app.state.documents = {}
+    app.state.traces = {}
     app.state.chunks = []
     app.state.retrieval_config = {
         "strategy": "custom",
@@ -235,6 +244,16 @@ def create_app(
             response = active.answer(request.question)
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Retrieval or generation failed.") from exc
+        if response.trace is not None:
+            app.state.traces[response.trace.trace_id] = {
+                'trace_id': response.trace.trace_id,
+                'question': response.question,
+                'latency_ms': response.latency_ms,
+                'stages': [
+                    {'name': stage.name, 'duration_ms': stage.duration_ms, 'status': stage.status}
+                    for stage in response.trace.stages
+                ],
+            }
         return QueryResponse(
             question=response.question,
             answer=response.answer,
@@ -249,6 +268,15 @@ def create_app(
                 for item in diagnose_response(response).to_dict()["diagnostics"]
             ],
         )
+
+    @app.get("/traces/{trace_id}")
+    def get_trace(trace_id: str) -> dict[str, object]:
+        if not re.fullmatch(r"[0-9a-f]{32}", trace_id):
+            raise HTTPException(status_code=400, detail="Invalid trace ID.")
+        trace = app.state.traces.get(trace_id)
+        if trace is None:
+            raise HTTPException(status_code=404, detail="Trace not found in this API process.")
+        return trace
 
     @app.get("/retrieval/config")
     def get_retrieval_config() -> dict[str, object]:
