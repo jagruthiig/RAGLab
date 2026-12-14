@@ -1,28 +1,65 @@
-# RAGLab
+# RAGLab — Retrieval-Augmented Generation Engineering Lab
 
 [![CI](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml/badge.svg)](https://github.com/jagruthiig/RAGLab/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-RAGLab is a small engineering workspace for experimenting with **retrieval-augmented generation (RAG)**.
+**RAGLab is an interactive engineering workspace for building, inspecting, benchmarking, and evaluating retrieval-augmented generation (RAG) pipelines.**
 
-A typical RAG application retrieves passages from documents and uses them to answer a question. RAGLab lets you look more closely at that process: change the retrieval method, inspect the passages it found, measure retrieval quality, compare experiment runs, and review the evidence behind generated answers.
+Instead of treating RAG as a black box, this project exposes the stages that influence answer quality: document ingestion, chunking, retrieval, ranking, evidence selection, generation, and evaluation. You can change retrieval strategies, inspect the evidence returned for a question, and compare experiment results.
 
-I built it to make the decisions inside a RAG pipeline easier to test and understand, rather than hide them behind one large framework.
+## Why this project?
 
-## What you can do with it
+A RAG system can produce a convincing answer while retrieving incomplete or irrelevant evidence. RAGLab helps investigate *where* that happens and *why* by making retrieval decisions and evaluation results visible.
 
-- Upload and index UTF-8 `.txt` and `.md` documents.
-- Split documents into overlapping chunks.
-- Retrieve passages with BM25 keyword search, dense vector search, or hybrid search.
-- Combine dense and keyword rankings with reciprocal rank fusion (RRF).
-- Optionally rerank retrieved passages with a Sentence Transformers cross-encoder.
-- Ask questions and inspect the retrieved source passages and citation labels.
-- Evaluate retrieval with Recall@K, MRR, and nDCG@K.
-- Run the included benchmark and compare saved experiments.
-- Inspect per-question retrieval results, missed evidence, latency, and diagnostic notes.
-- Review answer overlap, citation structure, and manually assessed claim support.
-- Inspect pipeline traces and, when provider usage is available, token usage and estimated generation cost.
+## Core capabilities
 
-The current document loaders support plain text and Markdown. PDF ingestion and a persistent vector database are not included. Dense retrieval and reranking use optional model dependencies; the default local setup uses BM25 and an extractive answer baseline, so you can try the project without an OpenAI key.
+| Area | What is implemented |
+|---|---|
+| Document ingestion | Upload UTF-8 plain-text and Markdown files |
+| Chunking | Split documents into configurable, overlapping chunks |
+| Retrieval | BM25 keyword, dense vector, and hybrid retrieval |
+| Ranking | Reciprocal Rank Fusion (RRF) and optional cross-encoder reranking |
+| Answers | Evidence-backed extractive baseline; optional OpenAI generator |
+| Transparency | Source passages, citation labels, per-question diagnostics, and pipeline traces |
+| Evaluation | Recall@K, MRR, nDCG@K, answer-overlap and citation-oriented checks |
+| Experiments | Included benchmark, saved runs, and side-by-side retrieval comparisons |
+
+## Technology
+
+- **Backend:** Python, FastAPI
+- **Interactive UI:** Streamlit
+- **Retrieval:** BM25, Sentence Transformers embeddings, cosine similarity, Reciprocal Rank Fusion
+- **Optional reranking:** Sentence Transformers cross-encoder
+- **Testing and quality:** pytest, Ruff, GitHub Actions
+- **Packaging and deployment:** Python packaging, Docker, Docker Compose
+
+## Important scope notes
+
+- The default local pipeline uses BM25 and an extractive answer baseline; an OpenAI API key is not required.
+- Dense retrieval and cross-encoder reranking are optional and require model dependencies.
+- The current upload flow supports UTF-8 `.txt` and `.md` files. PDF ingestion is not implemented.
+- The retrieval index is in memory and rebuilt from the configured document directory at API startup; this is not a persistent vector database.
+- The checked-in benchmark contains eight documents and thirteen questions. It is a development/demo benchmark, not a held-out dataset or evidence of general performance.
+
+## Contents
+
+- [Architecture](#how-the-pieces-fit-together)
+- [Run locally](#run-raglab-locally)
+- [Try the dashboard](#try-it-in-the-dashboard)
+- [Benchmark retrieval](#run-the-included-benchmark)
+- [Tests and lint](#run-the-tests)
+- [Optional OpenAI generator](#optional-use-an-openai-generator)
+- [Docker Compose](#optional-run-with-docker-compose)
+- [Project layout](#project-layout)
+- [Implementation details and limits](#a-few-implementation-details-and-limits)
+- [Full documentation](#documentation)
+
+RAGLab is designed as a learning and experimentation project: the goal is to make RAG pipeline behavior measurable and explainable, not to claim production-scale performance.
+
+---
 
 ## How the pieces fit together
 
