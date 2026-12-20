@@ -20,7 +20,7 @@ generation = [
 api = [
   "fastapi>=0.110",
   "uvicorn[standard]>=0.29",
-  "python-multipart>=0.0.9",
+  "python-multipart>=0.0.32",
   "httpx>=0.27"
 ]
 dashboard = [
